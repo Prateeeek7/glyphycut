@@ -2385,9 +2385,31 @@ async function renderSoundtrack(dur) {
   }
   return oc.startRendering();
 }
+// The MP4 needs the bare AAC AudioSpecificConfig. Safari's encoder hands over a whole ES descriptor
+// instead (and some encoders none at all), which players read as "0 channels" → a silent video.
+function aacConfig(desc) {
+  let b = null;
+  if (desc) b = desc instanceof ArrayBuffer ? new Uint8Array(desc) : new Uint8Array(desc.buffer, desc.byteOffset, desc.byteLength);
+  const valid = x => x && x.length >= 2 && (x[0] >> 3) >= 1 && (x[0] >> 3) <= 6 && ((x[0] & 7) << 1 | x[1] >> 7) <= 12;
+  if (b && b[0] !== 0x03 && b[0] !== 0x04 && valid(b)) return b.slice();
+  if (b) {
+    try {
+      let p = 0;
+      const len = () => { let n = 0, k = 0, c; do { c = b[p++]; n = (n << 7) | (c & 0x7f); } while ((c & 0x80) && ++k < 4); return n; };
+      if (b[p] === 0x03) { p++; len(); p += 2; const fl = b[p++]; if (fl & 0x80) p += 2; if (fl & 0x40) p += 1 + b[p]; if (fl & 0x20) p += 2; }
+      if (b[p] === 0x04) { p++; len(); p += 13; }
+      if (b[p] === 0x05) { p++; const n = len(), asc = b.slice(p, p + n); if (valid(asc)) return asc; }
+    } catch { /* fall through */ }
+  }
+  return new Uint8Array([0x11, 0x90]);           // AAC-LC · 48 kHz · stereo (what we ask the encoder for)
+}
+function fixAudioMeta(m, acfg) {
+  if (acfg.mux !== 'aac' || !m?.decoderConfig) return m;
+  return { ...m, decoderConfig: { ...m.decoderConfig, sampleRate: 48000, numberOfChannels: 2, description: aacConfig(m.decoderConfig.description) } };
+}
 async function encodeAudio(buf, acfg) {
   const chunks = []; let err = null;
-  const enc = new AudioEncoder({ output: (c, m) => chunks.push([c, m]), error: e => { err = e; } });
+  const enc = new AudioEncoder({ output: (c, m) => chunks.push([c, fixAudioMeta(m, acfg)]), error: e => { err = e; } });
   enc.configure(acfg.cfg);
   const sr = buf.sampleRate, N = buf.length, L = buf.getChannelData(0), R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L;
   for (let i = 0; i < N; i += 4800) {
