@@ -763,6 +763,7 @@ input[type=range]::-moz-range-thumb{width:10px;height:20px;border-radius:1px;bor
               <div class="stack">
                 <div class="spec" id="resultSpec"></div>
                 <a class="btn primary" id="downloadLink" download="glyphcut.mp4">Download</a>
+                <p class="hint" id="saveHint" hidden>Opens the share sheet. On iPhone choose <b>Save Video</b> to put it in Photos.</p>
               </div>
             </div>
           </div>
@@ -1834,7 +1835,22 @@ function buildSparkPalette() { const th = TH(); sparkPalette = {}; for (const t 
        Everything goes through one graph so it can be mixed into recordings.
    ========================================================================= */
 let actx = null, master, keyBus, musicBus, noiseBuf, audioBuffer = null, audioFileName = '', musicSrc = null;
+const UA = navigator.userAgent;
+const IS_IOS = /iP(hone|ad|od)/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const IS_SAFARI = /AppleWebKit/.test(UA) && !/Chrome|Chromium|CriOS|Android|Edg/.test(UA);
+const TOUCH = matchMedia('(pointer: coarse)').matches;
+// An iPhone's silent switch mutes Web Audio (but not media playback). Asking for a "playback" audio
+// session, or on older iOS keeping a silent <audio> element playing, makes the music audible anyway.
+let iosAudioEl = null;
+function unlockMobileAudio() {
+  try { if (navigator.audioSession) { navigator.audioSession.type = 'playback'; return; } } catch { /* older Safari */ }
+  if (!IS_IOS || iosAudioEl) return;
+  iosAudioEl = new Audio('data:audio/wav;base64,UklGRvQHAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YdAHAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==');
+  iosAudioEl.loop = true; iosAudioEl.setAttribute('playsinline', '');
+  iosAudioEl.play().catch(() => { iosAudioEl = null; });
+}
 function ensureAudio() {
+  unlockMobileAudio();
   if (!actx) {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
     actx = new AC();
@@ -2167,8 +2183,9 @@ function downloadCover() {
     clock.virtual = keep;
     applyResolution(liveScale());
     out.toBlob(b => {
-      const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `${baseName()}-cover.png`; a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      const url = URL.createObjectURL(b), name = `${baseName()}-cover.png`;
+      if (!shareFile(b, name, () => plainDownload(url, name))) plainDownload(url, name);
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
       toast(`Cover still saved · ${w}×${h} PNG`, 'good');
     }, 'image/png');
   } catch (e) { toast('Could not capture the frame: ' + e.message, 'bad'); }
@@ -2178,7 +2195,19 @@ function downloadCover() {
    12. RECORDER — canvas.captureStream(60) + MediaRecorder, with soundtrack
        and key sounds mixed in through a MediaStreamDestination.
    ========================================================================= */
-const rec = { active: false, recorder: null, chunks: [], dest: null, mime: '', startedAt: 0, url: '' };
+const rec = { active: false, recorder: null, chunks: [], dest: null, mime: '', startedAt: 0, url: '', blob: null, name: '', plainDl: false };
+// Phones: hand the file to the share sheet (iPhone → "Save Video" puts it in Photos); a plain
+// <a download> of a big blob often does nothing there. Returns false when sharing isn't possible.
+function shareFile(blob, name, onFail) {
+  if (!TOUCH || !navigator.canShare) return false;
+  const file = new File([blob], name, { type: blob.type });
+  try { if (!navigator.canShare({ files: [file] })) return false; } catch { return false; }
+  navigator.share({ files: [file] }).catch(err => { if (err?.name !== 'AbortError') onFail?.(err); });
+  return true;
+}
+function plainDownload(url, name) {
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
+}
 function pickMime(hasAudio) {
   const list = [
     ...(hasAudio ? ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4;codecs=avc1,opus'] : []),
@@ -2204,6 +2233,7 @@ function startRecording() {
     tracks.push(...rec.dest.stream.getAudioTracks());
   }
   const hasAudio = tracks.length > 1;
+  rec.hasAudio = hasAudio;
   rec.mime = pickMime(hasAudio);
   const bps = S.resolution === '1080' ? 16_000_000 : 9_000_000;
   try {
@@ -2239,7 +2269,7 @@ function finalizeRecording() {
   const type = (rec.recorder?.mimeType || rec.mime || 'video/webm').split(';')[0];
   const blob = new Blob(rec.chunks, { type });
   if (!blob.size) { toast('Recording came out empty — try WebM or another browser.', 'bad'); return; }
-  showResult(blob, type, `Done · ${type}`);
+  showResult(blob, type, `Done · ${type}${rec.hasAudio ? ' · with audio' : ''}`);
 }
 function showResult(blob, type, info) {
   if (rec.url) URL.revokeObjectURL(rec.url);
@@ -2247,7 +2277,10 @@ function showResult(blob, type, info) {
   const ext = type.includes('mp4') ? 'mp4' : 'webm';
   $('#resultVideo').src = rec.url;
   const name = `${baseName()}.${ext}`, mb = (blob.size / 1048576).toFixed(1);
-  const dl = $('#downloadLink'); dl.href = rec.url; dl.download = name; dl.textContent = `Download · ${mb} MB`;
+  rec.blob = blob; rec.name = name; rec.plainDl = false;
+  const canShare = TOUCH && !!navigator.canShare && (() => { try { return navigator.canShare({ files: [new File([blob], name, { type: blob.type })] }); } catch { return false; } })();
+  const dl = $('#downloadLink'); dl.href = rec.url; dl.download = name; dl.textContent = `${canShare ? 'Save video' : 'Download'} · ${mb} MB`;
+  $('#saveHint').hidden = !canShare;
   const [w, h] = outSize();
   $('#resultSpec').innerHTML = `<span>file</span><b>${esc(name)}</b><span>video</span><b>${ext === 'mp4' ? 'H.264' : 'WebM'} · ${w}×${h}${info.includes('fps') ? ' · ' + fpsOut() + ' fps' : ''}</b><span>audio</span><b>${/AAC|Opus/.test(info) ? info.match(/AAC|Opus/)[0] : (info.includes('audio') ? 'yes' : 'none')}</b><span>length</span><b>${totalDuration().toFixed(1)} s</b><span>size</span><b>${mb} MB</b>`;
   $('#result').hidden = false;
@@ -2354,6 +2387,7 @@ async function exportVideo() {
   if (!fontsReady) return;
   if (rec.active) stopRecording();
   if (tap.active) finishTapping(true);
+  ensureAudio();                                     // while the tap still counts as a user gesture (iOS)
   spSync.stopPreview(false);
   const [w, h] = outSize(), fps = +S.fps === 30 ? 30 : 60;
   const maxRB = renderer.capabilities.maxTextureSize || 4096;
@@ -2363,6 +2397,13 @@ async function exportVideo() {
   let lib;
   try { lib = await loadMuxer(); } catch { toast('Could not load the MP4 writer (offline?), so falling back to live capture.', 'warn'); return startRecording(); }
   const acfg = await pickAudioConfig();
+  const wantAudio = !!audioBuffer || (S.keySounds && S.recordKeySounds);
+  // iPhones before iOS 26 have no AudioEncoder (and Apple players don't take Opus in MP4): the offline
+  // export would come out silent, so record live instead, which keeps the sound.
+  if (wantAudio && (!acfg || (acfg.mux === 'opus' && IS_SAFARI)) && window.MediaRecorder && canvas.captureStream) {
+    toast('This browser can\'t mix sound into an offline export, so the video is recorded live to keep the music. Keep the screen on until it finishes.', 'warn', 9000);
+    return startRecording();
+  }
 
   exp.active = true; exp.abort = false; exp.own = true;
   setExportUI(true); $('#result').hidden = true;
@@ -2379,7 +2420,7 @@ async function exportVideo() {
       info('Mixing audio…');
       const ab = await renderSoundtrack(dur);
       if (ab) aChunks = await encodeAudio(ab, acfg);
-    } else if (audioBuffer || S.recordKeySounds) toast('This browser can\'t encode audio, so the video will be silent.', 'warn');
+    } else if (wantAudio) toast('This browser can\'t encode audio, so the video will be silent.', 'warn');
 
     // 2) video, frame by frame
     const muxer = new lib.Muxer({
@@ -3187,6 +3228,10 @@ function wireUI() {
   $('#btnSafe').onclick = () => $('#safe').classList.toggle('on');
   $('#btnShot').onclick = downloadCover;
   $('#btnRecord').onclick = () => (canExportOffline() ? exportVideo() : startRecording());
+  $('#downloadLink').addEventListener('click', e => {
+    if (!rec.blob || rec.plainDl) return;                  // desktop, or the share sheet failed once: normal download
+    if (shareFile(rec.blob, rec.name, () => { rec.plainDl = true; $('#downloadLink').textContent = 'Download file'; toast('The share sheet didn\'t open. Tap “Download file” to save it to Files instead.', 'warn', 7000); })) e.preventDefault();
+  });
 
   // soundtrack file
   $('#btnAudioPick').onclick = () => $('#audioFile').click();
