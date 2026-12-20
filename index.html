@@ -249,6 +249,8 @@ input[type=range]::-moz-range-thumb{width:10px;height:20px;border-radius:1px;bor
 .selected .meta .mono{color:var(--faint)}
 .pvrow{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid var(--rule2);background:var(--bg2);font-size:13px}
 .pvrow b{color:var(--accent);font-weight:500}
+.synccall{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 9%,transparent)}
+.synccall span{font-size:13px}
 .lyrics{position:relative;display:flex;flex-direction:column;max-height:280px;overflow:auto;border-top:1px solid var(--rule)}
 .lrow{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px;padding:7px 4px;border:0;border-bottom:1px solid var(--rule);background:none;color:var(--dim);text-align:left;cursor:pointer;font-size:13px}
 .lrow:hover{background:var(--bg2);color:var(--text)}
@@ -669,7 +671,8 @@ input[type=range]::-moz-range-thumb{width:10px;height:20px;border-radius:1px;bor
                 <span>Preview starts at <b class="mono" id="pvStart">not set</b> in the song</span>
                 <span class="row" style="gap:6px"><button class="btn sm nocase" data-pv="-250">−¼ s</button><button class="btn sm nocase" data-pv="250">+¼ s</button></span>
               </div>
-              <p class="hint">An iTunes preview is a 30-second clip from somewhere in the song. Press <b>play</b> (space), then click a lyric below <b>the moment you hear it start</b>. Glyphcut then knows where the clip sits in the song.</p>
+              <div class="synccall" id="syncCall" hidden><span>The typing follows a <b>guess</b>. Sync it once:</span><button class="btn primary sm" id="btnSyncListen">▶ Listen &amp; tap the line you hear</button></div>
+              <p class="hint">An iTunes preview is a 30-second clip from somewhere in the song. Press <b>play</b>, then tap a lyric below <b>the moment you hear it start</b>. Glyphcut then knows where the clip sits in the song, and the typing follows the singing.</p>
             </div>
             <div class="row">
               <button class="btn primary" id="btnLyrType">⌨ Type the lyrics</button>
@@ -870,7 +873,7 @@ const DEFAULTS = {
   // spotify
   spClientId: '', track: null, useTimings: true, syncOffset: 0,
   // free music (iTunes previews + LRCLIB lyrics)
-  musicSource: 'itunes', lyricTerm: true, lyricsCode: false, codeBackup: '', fileBackup: '',
+  musicSource: 'itunes', lyricTerm: true, lyricsCode: false, ownCode: false, codeBackup: '', fileBackup: '',
 };
 const LS_SETTINGS = 'typecast.settings.v1';
 const S = (() => {
@@ -2605,7 +2608,7 @@ function selectTrack(t) {
   if (tap.active) finishTapping(false);
   spSync.stopPreview(false);
   S.track = t; saveSettings();
-  retypeFor = S.lyricsCode ? t.id : '';                 // lyrics mode follows the song you pick
+  retypeFor = S.ownCode ? '' : t.id;                    // a picked song types its own lyrics, unless you chose to keep your code
   loadCardArt(t.art);
   if (isSp(t)) dropPreview();
   else if (previewFor !== t.id) { dropPreview(); loadPreview(t); }
@@ -3007,7 +3010,7 @@ function maybeRetype() {
     // Clicking a lyric while the preview plays replaces it with the exact position and retypes.
     t.previewStart = Math.max(0, lyr.lines[0].ms - 1500); t.pvGuess = true; saveSettings();
     typeLyrics(true);
-    return toast(`Typing “${t.title}”. To lock the timing, press play and click a lyric the moment you hear it.`, 'warn', 8000);
+    return toast(`Typing “${t.title}” on a guessed timing. In Score, tap “▶ Listen & tap the line you hear” to sync it to the singing.`, 'warn', 8000);
   }
   typeLyrics(true);
   toast(`Now typing “${t.title}”.`, 'good', 3000);
@@ -3015,7 +3018,7 @@ function maybeRetype() {
 
 function typeLyrics(quiet = false) {
   const t = S.track; if (!t || !lyr.lines.length) return;
-  if (!lyricsAligned()) return toast('First show Glyphcut where the preview starts: press play (space), then click the lyric the moment you hear it.', 'warn', 8000);
+  if (!lyricsAligned()) return toast('First show Glyphcut where the preview starts: press play, then tap the lyric the moment you hear it.', 'warn', 8000);
   let avail = lyricsInWindow();
   if (!avail.length) return toast('No lyric lines fall inside this audio.', 'warn');
   // the two header lines need ~2.4s; if the first lyric comes sooner, start on the next one so nothing rushes
@@ -3052,7 +3055,7 @@ function restoreMyCode(quiet = false) {
 function autoTimeFromLyrics(quiet = false) {
   const t = S.track; if (!t || !lyr.lines.length) return;
   if (curTimings?.mode === 'type' && S.lyricsCode) return typeLyrics(quiet);
-  if (!lyricsAligned()) return toast('First show Glyphcut where the preview starts: press play (space), then click the lyric the moment you hear it.', 'warn', 8000);
+  if (!lyricsAligned()) return toast('First show Glyphcut where the preview starts: press play, then tap the lyric the moment you hear it.', 'warn', 8000);
   const base = songBaseMs(), endMs = previewActive() && audioBuffer ? base + audioBuffer.duration * 1000 - 400 : Infinity;
   const avail = lyr.lines.filter(l => l.ms >= base && l.ms < endMs);
   const code = DOC.lines.map((l, i) => l.blank ? -1 : i).filter(i => i >= 0);
@@ -3078,6 +3081,7 @@ function renderLyrics() {
   }[lyr.status] || '');
   $('#lyrStatus').textContent = msg;
   $('#pvRow').hidden = !(previewActive() && lyr.lines.length);
+  $('#syncCall').hidden = !t?.pvGuess;
   $('#pvStart').textContent = t?.previewStart == null ? 'not set' : (t.pvGuess ? '≈ ' : '') + fmtClock(t.previewStart / 1000) + (t.pvGuess ? ' (guess)' : '');
   $('#btnLyrAuto').disabled = !lyr.lines.length;
   $('#btnLyrType').disabled = !lyr.lines.length;
@@ -3134,7 +3138,7 @@ let restartTimer = 0, codeTimer = 0;
 function scheduleRestart(ms = 350) { clearTimeout(restartTimer); restartTimer = setTimeout(() => { spSync.stopPreview(false); restart(); }, ms); }
 function onSetting(key) {
   switch (key) {
-    case 'code': if (S.lyricsCode) { S.lyricsCode = false; renderLyrics(); } clearTimeout(codeTimer); codeTimer = setTimeout(() => { DOC = buildDoc(S.code); renderTimings(); restart(); }, 450); break;
+    case 'code': S.ownCode = true; if (S.lyricsCode) { S.lyricsCode = false; renderLyrics(); } clearTimeout(codeTimer); codeTimer = setTimeout(() => { DOC = buildDoc(S.code); renderTimings(); restart(); }, 450); break;
     case 'speed': case 'humanize': case 'punctPause': case 'startDelay': case 'useTimings': case 'syncOffset': scheduleRestart(); break;
     case 'theme': case 'glow': case 'grain': case 'vignette': case 'aberration': applyLook(); dirty = true; break;
     case 'resolution': applyResolution(liveScale()); updateStatus(); renderMarkers(); break;
@@ -3207,10 +3211,14 @@ function wireUI() {
     $('#spSearch').focus({ preventScroll: true });
   });
   $('#btnUsePreview').onclick = () => { if (S.track && !isSp(S.track)) { soundKind = null; loadPreview(S.track); } };
-  $('#btnLyrAuto').onclick = () => { if (S.lyricsCode) restoreMyCode(); autoTimeFromLyrics(false); };
-  $('#btnLyrType').onclick = () => typeLyrics(false);
-  $('#btnLyrRestore').onclick = restoreMyCode;
+  $('#btnLyrAuto').onclick = () => { S.ownCode = true; if (S.lyricsCode) restoreMyCode(true); autoTimeFromLyrics(false); };
+  $('#btnLyrType').onclick = () => { S.ownCode = false; typeLyrics(false); };
+  $('#btnLyrRestore').onclick = () => { S.ownCode = true; restoreMyCode(false); };
   $('#lyrList').addEventListener('click', e => { const b = e.target.closest('.lrow'); if (b) onLyricClick(+b.dataset.i); });
+  $('#btnSyncListen').onclick = () => {
+    $('#btnPlay').click();                                   // play the clip from the top
+    $('#lyrList').scrollIntoView({ behavior: 'smooth', block: 'end' });
+  };
   $$('[data-pv]').forEach(b => b.onclick = () => { if (S.track) setPreviewStart((S.track.previewStart || 0) + +b.dataset.pv); });
 
   // spotify
@@ -3299,7 +3307,7 @@ async function boot() {
   let rsT = 0;
   new ResizeObserver(() => { clearTimeout(rsT); rsT = setTimeout(() => { if (!exp.active && !rec.active) applyResolution(liveScale()); }, 120); }).observe($('#stage'));
   if (S.track) {
-    if (S.lyricsCode && !String(S.code).split('\n')[0].includes(S.track.title)) retypeFor = S.track.id;
+    if (!S.ownCode && !(S.lyricsCode && String(S.code).split('\n')[0].includes(S.track.title))) retypeFor = S.track.id;
     loadCardArt(S.track.art); loadTimings(); fetchLyrics(S.track);
     if (!isSp(S.track)) loadPreview(S.track, true);
   }
