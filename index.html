@@ -1,0 +1,3315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e0d0b">
+<title>Glyphcut — cinematic code reels</title>
+
+<!-- JetBrains Mono (editor + UI mono) -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5/500.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5/700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5/400-italic.css">
+<!-- UI type: Instrument Serif (display) + IBM Plex Sans (text) -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/instrument-serif@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/instrument-serif@5/400-italic.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans@5/500.css">
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+
+<style>
+/* =========================================================================
+   UI — "the desk": a film-monitor + control-surface look.
+   Flat warm black, bone type, one signal-orange accent. Hairlines, not cards.
+   ========================================================================= */
+:root{
+  --bg:#0e0d0b;
+  --bg2:#141310;
+  --bg3:#1b1915;
+  --rule:#2a2722;
+  --rule2:#3a362f;
+  --text:#ece6da;
+  --dim:#a39c8f;
+  --faint:#6b655b;
+  --accent:#ff5b1f;          /* tally orange */
+  --accent-ink:#1a0b03;
+  --rec:#ff2d2d;
+  --good:#1ed760;            /* Spotify brand green — only for Spotify things */
+  --ok:#b9e26b;
+  --warn:#ffb020;
+  --bad:#ff4d4d;
+  --mono:"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --sans:"IBM Plex Sans", ui-sans-serif, -apple-system, "Segoe UI", system-ui, sans-serif;
+  --serif:"Instrument Serif", "Iowan Old Style", Georgia, serif;
+  --r:3px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+body{min-height:100vh}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--text);text-decoration-color:var(--rule2);text-underline-offset:3px}
+a:hover{text-decoration-color:var(--accent)}
+::selection{background:var(--accent);color:var(--accent-ink)}
+[hidden]{display:none !important}
+.mono{font-family:var(--mono)}
+
+/* ---------- top bar ---------- */
+.bar{display:flex;align-items:center;gap:20px;padding:0 20px;height:56px;border-bottom:1px solid var(--rule);position:sticky;top:0;z-index:20;background:var(--bg)}
+.word{font-family:var(--serif);font-style:italic;font-size:30px;line-height:1;letter-spacing:-.01em}
+.word b{font-style:normal;font-weight:400;color:var(--accent)}
+.tagline{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);padding-left:14px;border-left:1px solid var(--rule)}
+.status{display:flex;gap:18px;margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--dim);letter-spacing:.04em;white-space:nowrap;overflow:hidden}
+.status span{display:flex;align-items:center;gap:7px}
+.status i{width:6px;height:6px;background:var(--faint);display:inline-block}
+.status .on i{background:var(--ok)}
+.acts{display:flex;gap:6px}
+
+/* ---------- studio grid ---------- */
+.studio{display:grid;grid-template-columns:184px auto minmax(360px,1fr);min-height:calc(100vh - 56px)}
+.rail{border-right:1px solid var(--rule);padding:18px 0;display:flex;flex-direction:column;position:sticky;top:56px;height:calc(100vh - 56px)}
+.tab{display:grid;grid-template-columns:30px 1fr;align-items:baseline;row-gap:2px;padding:12px 18px;border:0;background:none;text-align:left;cursor:pointer;color:var(--dim);position:relative}
+.tab i{font-style:normal;font-family:var(--mono);font-size:11px;color:var(--faint);grid-row:span 2}
+.tab b{font-family:var(--serif);font-weight:400;font-size:24px;line-height:1;color:var(--dim);display:flex;align-items:center;gap:8px}
+.tab small{grid-column:2;font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+.tab:hover b{color:var(--text)}
+.tab.on b{color:var(--text);font-style:italic}
+.tab.on i{color:var(--accent)}
+.tab.on::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:2px;background:var(--accent)}
+.tab .dot{width:6px;height:6px;background:var(--good);display:none}
+.tab .dot.on{display:inline-block}
+.rail .keys{margin-top:auto;padding:16px 18px 0;border-top:1px solid var(--rule);font-family:var(--mono);font-size:10.5px;color:var(--faint);line-height:2}
+.kbd{font-family:var(--mono);font-size:10px;padding:1px 5px;border:1px solid var(--rule2);color:var(--dim);border-radius:2px}
+
+/* ---------- monitor ---------- */
+.monitor{padding:22px 28px 18px;border-right:1px solid var(--rule);display:flex;flex-direction:column;align-items:center;gap:12px;position:sticky;top:56px;height:calc(100vh - 56px);background:
+  radial-gradient(circle at 1px 1px, rgba(236,230,218,.05) 1px, transparent 1.2px) 0 0/16px 16px}
+.vf{display:flex;justify-content:space-between;align-items:center;width:100%;font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.vf .grp{display:flex;gap:14px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:6px;color:var(--faint)}
+.chip i{width:8px;height:8px;border-radius:50%;background:currentColor;opacity:.5}
+.chip.rec.on{color:var(--rec)}
+.chip.rec.on i{opacity:1;animation:blink 1s steps(1) infinite}
+.chip.sync.on{color:var(--good)}
+.chip.sync.on i{opacity:1}
+@keyframes blink{50%{opacity:.15}}
+.frame{position:relative;padding:10px}
+.frame::before,.frame::after,.frame .c1,.frame .c2{content:"";position:absolute;width:14px;height:14px;border-color:var(--dim);border-style:solid;pointer-events:none}
+.frame::before{left:0;top:0;border-width:1px 0 0 1px}
+.frame::after{right:0;top:0;border-width:1px 1px 0 0}
+.frame .c1{left:0;bottom:0;border-width:0 0 1px 1px}
+.frame .c2{right:0;bottom:0;border-width:0 1px 1px 0}
+.stage{position:relative;aspect-ratio:9/16;height:calc(100vh - 56px - 214px);max-height:1100px;min-height:420px;background:#000;overflow:hidden}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.stage .loading{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);background:#000;transition:opacity .5s}
+.stage .loading.hide{opacity:0;pointer-events:none}
+.safe{position:absolute;inset:0;pointer-events:none;display:none}
+.safe.on{display:block}
+.safe .z{position:absolute;left:0;right:0;background:repeating-linear-gradient(-45deg,rgba(255,91,31,.18) 0 1px,transparent 1px 7px);border:1px dashed rgba(255,91,31,.55)}
+.safe .z.t{top:0;height:12%}.safe .z.b{bottom:0;height:22%}
+.safe .z.r{top:auto;bottom:22%;left:auto;right:0;width:16%;height:30%}
+.safe span{position:absolute;font:500 9px var(--mono);color:#ffb08f;letter-spacing:.12em;padding:4px 6px;background:rgba(0,0,0,.6)}
+
+/* transport deck */
+.deck{width:100%;display:grid;grid-template-columns:1fr auto 1fr;grid-template-areas:'tl tl tl' 'tc keys dur';gap:10px 12px;align-items:center}
+.deck .timeline{grid-area:tl}
+#timeReadout{grid-area:tc}
+.deck .keyset{grid-area:keys}
+.deck .dur{grid-area:dur;text-align:right}
+.tc{font-family:var(--mono);font-size:15px;font-variant-numeric:tabular-nums;letter-spacing:.02em;color:var(--text)}
+.tc.dur{color:var(--faint);font-size:12px}
+.keyset{display:flex;gap:0}
+.key{width:44px;height:34px;display:grid;place-items:center;border:1px solid var(--rule2);background:var(--bg2);cursor:pointer;color:var(--text);font-size:12px;padding:0}
+.key+.key{border-left:0}
+.key:hover{background:var(--bg3)}
+.key.play{background:var(--text);color:var(--bg);border-color:var(--text)}
+.key.play:hover{background:#fff}
+.key svg{width:14px;height:14px;fill:currentColor}
+.timeline{position:relative;height:34px;border:1px solid var(--rule2);background:
+  repeating-linear-gradient(90deg, var(--rule) 0 1px, transparent 1px var(--tick,10%)) , var(--bg2);cursor:ew-resize;touch-action:none;overflow:hidden}
+.timeline .fill{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(236,230,218,.06)}
+.timeline .marks{position:absolute;inset:0;pointer-events:none}
+.timeline .marks b{position:absolute;top:0;width:1px;height:9px;background:var(--accent);opacity:.9}
+.timeline .marks u{position:absolute;bottom:0;width:1px;height:7px;background:var(--dim);opacity:.7}
+.timeline .head{position:absolute;top:-1px;bottom:-1px;width:1px;background:var(--accent);left:0}
+.timeline .head::before{content:"";position:absolute;top:0;left:-4px;border:4px solid transparent;border-top:5px solid var(--accent)}
+
+/* ---------- controls column ---------- */
+.controls{min-width:0;padding:22px 28px 60px;max-width:760px}
+.tabs-m{display:none}
+.panel{display:none;animation:in .22s ease}
+.panel.on{display:block}
+@keyframes in{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+.ptitle{font-family:var(--serif);font-weight:400;font-size:44px;line-height:1;margin:0 0 4px;letter-spacing:-.01em}
+.ptitle em{color:var(--accent)}
+.psub{margin:0 0 22px;color:var(--dim);font-size:13.5px;max-width:52ch}
+.card{border-top:1px solid var(--rule);padding:16px 0 20px}
+.card h3{margin:0 0 14px;font:500 10.5px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--dim);display:flex;align-items:center;justify-content:flex-start;gap:8px}
+.card h3::before{content:"§";color:var(--accent);margin-right:2px;font-family:var(--serif);font-size:14px;letter-spacing:0}
+.card h3 > :first-child{margin-left:auto}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px 22px}
+.stack{display:flex;flex-direction:column;gap:14px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.field{display:flex;flex-direction:column;gap:7px;min-width:0}
+.field>.head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.field label,.lbl{font-size:12.5px;color:var(--dim)}
+.field output{font-family:var(--mono);font-size:11px;color:var(--text);padding:1px 6px;border:1px solid var(--rule);min-width:58px;text-align:right;font-variant-numeric:tabular-nums}
+.hint{font-size:12.5px;color:var(--faint);line-height:1.55;margin:0}
+.hint b{color:var(--dim);font-weight:500}
+.note{font-size:12.5px;line-height:1.6;color:var(--dim);padding:2px 0 2px 12px;border-left:2px solid var(--warn);margin-top:6px}
+.note b{color:var(--text);font-weight:500}
+.note.info{border-left-color:var(--dim)}
+.note.bad{border-left-color:var(--bad)}
+
+/* inputs */
+input[type=text],input[type=number],input[type=search],select,textarea{width:100%;background:var(--bg2);border:1px solid var(--rule2);border-radius:var(--r);padding:9px 11px;font-size:13.5px;outline:none;transition:border-color .15s}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+input::placeholder,textarea::placeholder{color:var(--faint)}
+textarea{font-family:var(--mono);font-size:12.5px;line-height:1.6;resize:vertical;tab-size:4}
+textarea.code{min-height:320px;white-space:pre;overflow:auto;color:#ddd6c8;background:#0a0908;
+  background-image:linear-gradient(90deg,#12110e 0 42px,var(--rule) 42px 43px,transparent 43px);padding-left:54px}
+select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),linear-gradient(135deg,var(--dim) 50%,transparent 50%);background-position:calc(100% - 16px) 52%,calc(100% - 11px) 52%;background-size:5px 5px;background-repeat:no-repeat;padding-right:30px}
+
+/* fader-style range */
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;--p:50%;cursor:pointer;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:22px;background:
+  linear-gradient(var(--accent),var(--accent)) 0 50%/var(--p) 2px no-repeat,
+  linear-gradient(var(--rule2),var(--rule2)) 0 50%/100% 2px no-repeat,
+  repeating-linear-gradient(90deg,var(--rule2) 0 1px,transparent 1px 10%) 0 100%/100% 5px no-repeat}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:20px;margin-top:1px;border-radius:1px;background:var(--text);border:1px solid var(--bg);box-shadow:0 0 0 1px var(--rule2)}
+input[type=range]:hover::-webkit-slider-thumb{background:#fff}
+input[type=range]::-moz-range-track{height:2px;background:var(--rule2)}
+input[type=range]::-moz-range-progress{height:2px;background:var(--accent)}
+input[type=range]::-moz-range-thumb{width:10px;height:20px;border-radius:1px;border:0;background:var(--text)}
+
+/* LED toggles */
+.switches{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:0;border-top:1px solid var(--rule)}
+.switch{display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid var(--rule);cursor:pointer;user-select:none;font-size:13px;color:var(--dim)}
+.switch:hover{color:var(--text)}
+.switch input{position:absolute;opacity:0;pointer-events:none}
+.switch .k{flex:none;width:11px;height:11px;border:1px solid var(--rule2);background:var(--bg2)}
+.switch input:checked + .k{background:var(--accent);border-color:var(--accent)}
+.switch input:checked ~ *{color:var(--text)}
+.switch input:focus-visible + .k{outline:1px solid var(--text);outline-offset:2px}
+.switch:has(input:checked){color:var(--text)}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:34px;padding:0 13px;border-radius:var(--r);border:1px solid var(--rule2);background:var(--bg2);cursor:pointer;font:500 11.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;user-select:none;color:var(--text);text-decoration:none;transition:background .12s,border-color .12s}
+.btn:hover{background:var(--bg3);border-color:var(--dim)}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.35;pointer-events:none}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{background:#ff7240;border-color:#ff7240}
+.btn.spotify{background:var(--good);border-color:var(--good);color:#04140a}
+.btn.danger{color:#ff9d8a;border-color:#5a2a22}
+.btn.sm{height:30px;padding:0 10px;font-size:10.5px}
+.btn.nocase{text-transform:none;letter-spacing:0}
+.btn.block{width:100%}
+.btn.huge{height:110px;font-size:18px}
+.chips{display:flex;flex-wrap:wrap;gap:0;border:1px solid var(--rule2);width:max-content;max-width:100%}
+.pchip{height:34px;padding:0 14px;border:0;border-right:1px solid var(--rule2);background:transparent;cursor:pointer;font:500 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+.pchip:last-child{border-right:0}
+.pchip:hover{color:var(--text);background:var(--bg2)}
+.pchip.on{color:var(--accent-ink);background:var(--accent)}
+
+/* ---------- music ---------- */
+.seg{display:flex;border-bottom:1px solid var(--rule2)}
+.seg button{flex:1;height:40px;border:0;background:none;color:var(--faint);font-family:var(--serif);font-size:21px;cursor:pointer;position:relative}
+.seg button:hover{color:var(--text)}
+.seg button.on{color:var(--text);font-style:italic}
+.seg button small{font-size:.72em;font-family:var(--mono);font-style:normal;letter-spacing:.04em;color:var(--faint)}
+.seg button.on::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--accent)}
+.spbrand{display:inline-flex;align-items:center;gap:7px;font:500 10.5px var(--mono);letter-spacing:.04em;text-transform:none;color:var(--dim);text-decoration:none}
+.spbrand svg{width:16px;height:16px}
+.spbrand:hover{color:var(--text)}
+.uri{display:flex;gap:6px}
+.uri code{flex:1;min-width:0;overflow:auto;white-space:nowrap;font-family:var(--mono);font-size:12px;padding:8px 10px;background:var(--bg2);border:1px solid var(--rule2);color:var(--text)}
+.results{display:flex;flex-direction:column;margin-top:10px;max-height:400px;overflow:auto}
+.track{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:12px;padding:8px 4px;border:0;border-bottom:1px solid var(--rule);background:none;cursor:pointer;text-align:left;width:100%;color:var(--text)}
+.track:hover{background:var(--bg2)}
+.track:hover b{color:var(--accent)}
+.track img,.track .ph{width:40px;height:40px;object-fit:cover;background:var(--bg3);display:block}
+.track .tt{min-width:0;display:flex;flex-direction:column;gap:2px}
+.track b{font-size:13.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.track i{font-style:normal;font-size:12px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.track .dur{font-family:var(--mono);font-size:11px;color:var(--faint)}
+.selected{display:grid;grid-template-columns:88px minmax(0,1fr);gap:16px;align-items:center}
+.selected img{width:88px;height:88px;object-fit:cover;display:block}
+.selected .meta{min-width:0;display:flex;flex-direction:column;gap:3px}
+.selected .meta b{font-family:var(--serif);font-weight:400;font-size:28px;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.selected .meta span{color:var(--dim);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.selected .meta .mono{color:var(--faint)}
+.pvrow{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid var(--rule2);background:var(--bg2);font-size:13px}
+.pvrow b{color:var(--accent);font-weight:500}
+.lyrics{position:relative;display:flex;flex-direction:column;max-height:280px;overflow:auto;border-top:1px solid var(--rule)}
+.lrow{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px;padding:7px 4px;border:0;border-bottom:1px solid var(--rule);background:none;color:var(--dim);text-align:left;cursor:pointer;font-size:13px}
+.lrow:hover{background:var(--bg2);color:var(--text)}
+.lrow .ts{font-family:var(--mono);font-size:11px;color:var(--faint)}
+.lrow.cur{color:var(--text);background:var(--bg3);box-shadow:inset 2px 0 0 var(--accent)}
+.lrow.cur .ts{color:var(--accent)}
+.tap{display:none;flex-direction:column;gap:12px;padding:14px;border:1px solid var(--rule2);background:var(--bg2)}
+.tap.on{display:flex}
+.tap .clock{font-family:var(--mono);font-size:30px;letter-spacing:-.02em}
+.tap .nextline{font-family:var(--mono);font-size:12.5px;padding:9px 11px;background:#0a0908;border:1px solid var(--rule);white-space:pre;overflow:hidden;text-overflow:ellipsis;color:#e5c07b}
+.timings{display:flex;flex-direction:column;max-height:340px;overflow:auto;border-top:1px solid var(--rule)}
+.trow{display:grid;grid-template-columns:38px minmax(0,1fr) 66px 26px 26px;gap:6px;align-items:center;padding:5px 2px;border-bottom:1px solid var(--rule);font-family:var(--mono);font-size:11.5px}
+.trow .ln{color:var(--faint)}
+.trow code{white-space:pre;overflow:hidden;text-overflow:ellipsis;color:var(--dim)}
+.trow .ts{text-align:right;color:var(--ok)}
+.trow .ts.none{color:var(--faint)}
+.trow button{height:24px;border:1px solid var(--rule2);background:var(--bg2);cursor:pointer;font-family:var(--mono);padding:0}
+.trow button:hover{background:var(--bg3)}
+
+/* ---------- deliver ---------- */
+.recbtn{height:54px;font-size:13px;letter-spacing:.14em}
+.recbtn.live{background:var(--rec);border-color:var(--rec);color:#fff}
+.progress{height:3px;background:var(--rule);overflow:hidden}
+.progress i{display:block;height:100%;width:0;background:var(--accent)}
+.result{display:grid;grid-template-columns:minmax(0,220px) 1fr;gap:18px;align-items:end;padding-top:6px}
+.result video{width:100%;aspect-ratio:9/16;background:#000;display:block;border:1px solid var(--rule2)}
+.filepick{display:flex;align-items:center;gap:10px;padding:6px;border:1px dashed var(--rule2)}
+.filepick span{flex:1;min-width:0;font-size:12.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--mono)}
+.spec{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-family:var(--mono);font-size:11px;color:var(--faint)}
+.spec b{color:var(--text);font-weight:500}
+.exporting [data-key],.exporting .tab,.exporting #btnPlay,.exporting #btnPause,.exporting #btnAudioPick,.exporting #btnAudioClear,.exporting .timeline{pointer-events:none;opacity:.4}
+
+/* ---------- toasts ---------- */
+.toasts{position:fixed;left:20px;bottom:20px;z-index:50;display:flex;flex-direction:column;gap:6px;width:min(92vw,420px);pointer-events:none}
+.toast{pointer-events:auto;padding:10px 14px 10px 12px;background:#000;border:1px solid var(--rule2);border-left:3px solid var(--dim);font-size:13px;line-height:1.45;animation:toast .25s ease;color:var(--text)}
+.toast::before{content:"› ";font-family:var(--mono);color:var(--faint)}
+.toast.good{border-left-color:var(--ok)}.toast.warn{border-left-color:var(--warn)}.toast.bad{border-left-color:var(--bad)}
+.toast.out{opacity:0;transform:translateX(-6px);transition:all .3s}
+@keyframes toast{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
+
+/* ---------- smaller screens ---------- */
+@media (max-width:1180px){
+  .studio{grid-template-columns:auto minmax(0,1fr)}
+  .rail{display:none}
+  .tabs-m{display:flex;position:sticky;top:56px;z-index:10;background:var(--bg);border-bottom:1px solid var(--rule);margin:-22px -28px 22px;padding:0 20px;overflow-x:auto;scrollbar-width:none}
+  .tabs-m .tab{display:flex;align-items:baseline;gap:6px;padding:14px 12px}
+  .tabs-m .tab small{display:none}
+  .tabs-m .tab b{font-size:20px}
+  .tabs-m .tab.on::before{left:12px;right:12px;top:auto;bottom:0;width:auto;height:2px}
+}
+.mob-only{display:none}
+
+@media (max-width:1180px){ .tagline{display:none} }
+@media (max-width:1000px){ #stLyrics{display:none} }
+/* ---- landscape phones / short laptop windows: keep the whole monitor on screen ---- */
+@media (max-height:600px) and (min-width:821px){
+  .bar{height:46px}
+  .monitor,.rail{top:46px;height:calc(100svh - 46px)}
+  .monitor{padding:10px 18px;gap:6px}
+  .monitor .vf{display:none}
+  .stage{height:calc(100svh - 46px - 128px);min-height:0}
+  .tabs-m{top:46px}
+}
+
+/* ---- phones & portrait tablets ---- */
+@media (max-width:820px){
+  .bar{height:52px;padding:0 max(14px,env(safe-area-inset-right)) 0 max(14px,env(safe-area-inset-left));gap:10px}
+  .word{font-size:26px}
+  .acts{margin-left:auto}
+  .tagline,.status{display:none}
+  .studio{display:block;min-height:0}
+  .mob-only{display:inline-flex}
+
+  /* compact monitor: picture on the left, transport on the right, timeline under — pinned while you tweak */
+  .monitor{position:sticky;top:52px;z-index:15;height:auto;border-right:0;border-bottom:1px solid var(--rule);background:var(--bg);
+    padding:10px max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left));
+    display:grid;grid-template-columns:auto minmax(0,1fr);
+    grid-template-areas:"frame vf" "frame tc" "frame dur" "frame keys" "frame big" "tl tl";
+    grid-template-rows:auto auto auto auto 1fr auto;gap:6px 14px;align-items:start}
+  .monitor .frame{grid-area:frame;padding:6px}
+  .monitor .frame::before,.monitor .frame::after,.monitor .frame .c1,.monitor .frame .c2{width:10px;height:10px}
+  .stage{height:28svh;width:auto;min-height:150px;max-height:none}
+  .monitor .vf{grid-area:vf;flex-direction:column;align-items:flex-start;gap:5px;font-size:10px;padding-top:6px}
+  .monitor .vf .grp{flex-wrap:wrap;gap:4px 10px}
+  .deck{display:contents}
+  .deck .timeline{grid-area:tl;height:36px}
+  #timeReadout{grid-area:tc;font-size:17px;margin-top:4px}
+  .deck .dur{grid-area:dur;text-align:left;font-size:11px}
+  .deck .keyset{grid-area:keys;margin-top:4px}
+  #btnBig{grid-area:big;align-self:end;justify-self:start}
+
+  /* enlarged monitor: big picture, scrolls away */
+  .monitor.big{position:static;display:flex;flex-direction:column;align-items:center;gap:10px}
+  .monitor.big .vf{flex-direction:row;justify-content:space-between;width:100%;padding:0}
+  .monitor.big .stage{height:auto;width:min(calc(100vw - 48px),calc(64svh * 9 / 16))}
+  .monitor.big .deck{display:grid}
+  .monitor.big .deck .dur{text-align:right}
+  .monitor.big #btnBig{align-self:center}
+
+  .controls{padding:22px max(16px,env(safe-area-inset-right)) calc(80px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+  .tabs-m{top:calc(52px + var(--monH,0px));margin:-22px -16px 22px;padding:0 8px}
+  .ptitle{font-size:36px}
+  .psub{margin-bottom:16px}
+  .grid2{grid-template-columns:1fr}
+  .result{grid-template-columns:1fr}
+  .result video{max-height:60svh;width:auto;max-width:100%;justify-self:center}
+  .selected{grid-template-columns:72px minmax(0,1fr)}
+  .selected img{width:72px;height:72px}
+  .selected .meta b{font-size:24px}
+  .chips{width:100%}
+  .pchip{flex:1 1 auto}
+  .uri{flex-wrap:wrap}
+  .uri code{flex-basis:100%}
+  textarea.code{min-height:260px}
+  /* 16px stops iOS Safari from zooming the page when a field is focused */
+  input[type=text],input[type=number],input[type=search],select,textarea,textarea.code{font-size:16px}
+  .toasts{left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));width:auto;bottom:calc(14px + env(safe-area-inset-bottom))}
+}
+@media (max-width:440px){
+  .tabs-m{justify-content:space-between;padding:0 4px}
+  .tabs-m .tab{padding:15px 8px}
+  .tabs-m .tab i{display:none}
+  .tabs-m .tab b{font-size:19px}
+  .tabs-m .tab.on::before{left:8px;right:8px}
+  .acts .btn{padding:0 9px}
+  .seg button{white-space:nowrap}
+}
+@media (max-width:360px){
+  .word{font-size:22px}
+  .acts{gap:4px}
+  .acts .btn{padding:0 7px;font-size:10px;letter-spacing:.02em}
+  .tabs-m .tab b{font-size:17px}
+  .tabs-m .tab{padding:15px 6px}
+}
+/* short phones (SE, small Androids): slimmer pinned monitor, tabs scroll with the page */
+@media (max-width:820px) and (max-height:700px){
+  .stage{height:24svh;min-height:120px}
+  .monitor .vf,.deck .dur{display:none}
+  .monitor{grid-template-areas:"frame tc" "frame keys" "frame big" "tl tl";grid-template-rows:auto auto 1fr auto}
+  .monitor.big .vf{display:flex}
+  .monitor.big .deck .dur{display:block}
+  .tabs-m{position:relative;top:auto}
+}
+/* very short phones in landscape: don't pin the monitor, there's no room */
+@media (max-width:820px) and (max-height:500px){
+  .monitor{position:static}
+  .stage{height:62svh}
+}
+
+/* ---- touch: finger-sized targets ---- */
+@media (pointer:coarse){
+  .btn{height:42px}
+  .btn.sm{height:38px;padding:0 12px;font-size:11px}
+  .pchip{height:42px}
+  .key{width:52px;height:42px}
+  .switch{padding:13px 2px;font-size:14px}
+  .switch .k{width:16px;height:16px}
+  input[type=range]{height:34px}
+  input[type=range]::-webkit-slider-runnable-track{height:34px}
+  input[type=range]::-webkit-slider-thumb{width:20px;height:30px;margin-top:2px;border-radius:2px}
+  input[type=range]::-moz-range-thumb{width:20px;height:30px}
+  .field output{font-size:12px;padding:3px 7px}
+  .track{padding:11px 4px}
+  .lrow{padding:12px 4px}
+  .trow{grid-template-columns:30px minmax(0,1fr) 64px 36px 36px;padding:6px 2px}
+  .trow button{height:34px}
+  .seg button{height:46px}
+  .timeline{height:40px}
+  .tabs-m .tab{padding:16px 12px}
+  .btn:active,.key:active,.pchip:active{transform:none;filter:brightness(1.25)}
+}
+@media (min-width:600px) and (max-width:820px) and (min-height:701px){ .stage{height:36svh} }
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="word">Glyph<b>/</b>cut</div>
+  <div class="tagline">code reel studio</div>
+  <div class="status" id="status">
+    <span id="stFormat"><i></i>1080 × 1920 · 60p</span>
+    <span id="stAudio"><i></i>no audio</span>
+    <span id="stLyrics"><i></i>no lyrics</span>
+  </div>
+  <div class="acts">
+    <button class="btn sm" id="btnSafe" title="Show where Instagram / TikTok buttons cover the video (not recorded)">Safe zones</button>
+    <button class="btn sm" id="btnShot" title="Save this frame as a full-quality PNG cover">Cover still</button>
+  </div>
+</header>
+
+<div class="studio">
+  <nav class="rail" id="tabs">
+      <button class="tab" data-tab="code"><i>01</i><b>Script</b><small>code &amp; typing</small></button>
+      <button class="tab" data-tab="look"><i>02</i><b>Look</b><small>grade &amp; details</small></button>
+      <button class="tab" data-tab="camera"><i>03</i><b>Lens</b><small>camera rig</small></button>
+      <button class="tab" data-tab="music"><i>04</i><b>Score <span class="dot" id="spDot"></span></b><small>song &amp; lyrics</small></button>
+      <button class="tab" data-tab="export"><i>05</i><b>Deliver</b><small>render mp4</small></button>
+    <div class="keys">
+      <span class="kbd">space</span> play / pause<br>
+      <span class="kbd">←</span><span class="kbd">→</span> seek 1s · <span class="kbd">⇧</span> 5s<br>
+      <span class="kbd">,</span><span class="kbd">.</span> step a frame<br>
+      <span class="kbd">R</span> from the top
+    </div>
+  </nav>
+
+  <!-- ================= MONITOR ================= -->
+  <section class="monitor preview">
+    <div class="vf">
+      <div class="grp"><span class="chip rec" id="chipRec"><i></i>REC <span id="recTime"></span></span><span>CAM A</span></div>
+      <div class="grp"><span class="chip sync" id="chipSync"><i></i>SYNC</span><span id="vfFormat">1080 × 1920 · 60P</span></div>
+    </div>
+    <div class="frame"><span class="c1"></span><span class="c2"></span>
+      <div class="stage" id="stage">
+        <canvas id="view"></canvas>
+        <div class="safe" id="safe">
+          <div class="z t"><span>TOP UI</span></div>
+          <div class="z r"><span>ACTIONS</span></div>
+          <div class="z b"><span>CAPTION</span></div>
+        </div>
+        <div class="loading" id="loading">loading typefaces</div>
+      </div>
+    </div>
+    <div class="deck transport">
+      <div class="tc" id="timeReadout">00:00:00:00</div>
+      <div class="keyset">
+        <button class="key" id="btnPlay" title="Play from the top (R)"><svg viewBox="0 0 16 16"><path d="M3 2h2v12H3zM14 2v12L6 8z"/></svg></button>
+        <button class="key play" id="btnPause" title="Play / pause (space)"><svg viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z"/></svg></button>
+      </div>
+      <div class="timeline" id="timeline" title="Click or drag to scrub">
+        <div class="fill" id="scrubFill"></div>
+        <div class="marks" id="tlMarks"></div>
+        <div class="head" id="tlHead"></div>
+      </div>
+      <div class="tc dur" id="durReadout">00:00:00:00</div>
+    </div>
+    <button class="btn sm mob-only" id="btnBig" title="Bigger / smaller preview">Enlarge</button>
+  </section>
+
+    <!-- ================= CONTROLS ================= -->
+    <section class="controls">
+      <nav class="tabs-m">
+      <button class="tab" data-tab="code"><i>01</i><b>Script</b><small>code &amp; typing</small></button>
+      <button class="tab" data-tab="look"><i>02</i><b>Look</b><small>grade &amp; details</small></button>
+      <button class="tab" data-tab="camera"><i>03</i><b>Lens</b><small>camera rig</small></button>
+      <button class="tab" data-tab="music"><i>04</i><b>Score <span class="dot"></span></b><small>song &amp; lyrics</small></button>
+      <button class="tab" data-tab="export"><i>05</i><b>Deliver</b><small>render mp4</small></button>
+      </nav>
+
+      <!-- CODE -->
+      <div class="panel" data-panel="code">
+        <h2 class="ptitle">The <em>script</em></h2>
+        <p class="psub">The code that gets typed, and how a human would type it.</p>
+        <div class="card">
+          <h3>Snippet <button class="btn sm" id="btnSample">Load sample</button></h3>
+          <textarea class="code" data-key="code" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+          <div class="grid2" style="margin-top:12px">
+            <div class="field"><label>File name (tab)</label><input type="text" data-key="fileName"></div>
+            <div class="field"><label>First line number</label><input type="number" data-key="firstLine" min="1" max="99999"></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Typing</h3>
+          <div class="stack">
+            <div class="field"><div class="head"><label>Speed</label><output data-out="speed"></output></div><input type="range" data-key="speed" min="0.5" max="60" step="0.5"></div>
+            <div class="field"><div class="head"><label>Pause after ; { } and newlines</label><output data-out="punctPause"></output></div><input type="range" data-key="punctPause" min="0" max="900" step="10"></div>
+            <div class="field"><div class="head"><label>Start delay</label><output data-out="startDelay"></output></div><input type="range" data-key="startDelay" min="0" max="5" step="0.1"></div>
+            <div class="switches">
+              <label class="switch"><input type="checkbox" data-key="humanize"><span class="k"></span>Humanize timing</label>
+              <label class="switch"><input type="checkbox" data-key="keySounds"><span class="k"></span>Mechanical key sounds</label>
+            </div>
+            <div class="field"><div class="head"><label>Key sound volume</label><output data-out="keyVolume"></output></div><input type="range" data-key="keyVolume" min="0" max="1" step="0.05"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- LOOK -->
+      <div class="panel" data-panel="look">
+        <h2 class="ptitle">The <em>look</em></h2>
+        <p class="psub">Grade the image and choose what lives in the editor.</p>
+        <div class="card">
+          <h3>Theme &amp; lens</h3>
+          <div class="stack">
+            <div class="field"><label>Theme</label>
+              <select data-key="theme">
+                <option value="onedark">One Dark</option>
+                <option value="tokyo">Tokyo Night</option>
+                <option value="dracula">Dracula</option>
+              </select>
+            </div>
+            <div class="grid2">
+              <div class="field"><div class="head"><label>Glow</label><output data-out="glow"></output></div><input type="range" data-key="glow" min="0" max="2.5" step="0.05"></div>
+              <div class="field"><div class="head"><label>Depth blur</label><output data-out="blur"></output></div><input type="range" data-key="blur" min="0" max="100" step="1"></div>
+              <div class="field"><div class="head"><label>Film grain</label><output data-out="grain"></output></div><input type="range" data-key="grain" min="0" max="1" step="0.01"></div>
+              <div class="field"><div class="head"><label>Vignette</label><output data-out="vignette"></output></div><input type="range" data-key="vignette" min="0" max="1" step="0.01"></div>
+              <div class="field"><div class="head"><label>Chromatic aberration</label><output data-out="aberration"></output></div><input type="range" data-key="aberration" min="0" max="1" step="0.01"></div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Editor details</h3>
+          <div class="switches">
+            <label class="switch"><input type="checkbox" data-key="reflection"><span class="k"></span>Line reflection</label>
+            <label class="switch"><input type="checkbox" data-key="squiggles"><span class="k"></span>Error squiggles</label>
+            <label class="switch"><input type="checkbox" data-key="autocomplete"><span class="k"></span>Autocomplete</label>
+            <label class="switch"><input type="checkbox" data-key="terminal"><span class="k"></span>Terminal panel</label>
+            <label class="switch"><input type="checkbox" data-key="hotGlow"><span class="k"></span>Hot keystrokes</label>
+            <label class="switch"><input type="checkbox" data-key="caretGlow"><span class="k"></span>Caret light</label>
+            <label class="switch"><input type="checkbox" data-key="sparks"><span class="k"></span>Keystroke sparks</label>
+            <label class="switch"><input type="checkbox" data-key="dust"><span class="k"></span>Bokeh dust</label>
+            <label class="switch"><input type="checkbox" data-key="termNowPlaying"><span class="k"></span>Now playing in terminal</label>
+            <label class="switch"><input type="checkbox" data-key="card"><span class="k"></span>Floating now-playing card</label>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Autocomplete items</h3>
+          <textarea data-key="acItems" rows="4" spellcheck="false"></textarea>
+          <p class="hint">One per line: <span class="mono">label | detail</span>. Shows whenever the typed text ends in <span class="mono">.</span> or <span class="mono">.partialWord</span>.</p>
+        </div>
+        <div class="card">
+          <h3>Terminal output</h3>
+          <textarea data-key="terminalText" rows="5" spellcheck="false"></textarea>
+        </div>
+      </div>
+
+      <!-- CAMERA -->
+      <div class="panel" data-panel="camera">
+        <h2 class="ptitle">The <em>lens</em></h2>
+        <p class="psub">Where the camera sits, how it breathes, and how it follows the cursor.</p>
+        <div class="card">
+          <h3>Shot presets</h3>
+          <div class="chips" id="presets">
+            <button class="pchip" data-preset="cinematic">Cinematic</button>
+            <button class="pchip" data-preset="hero">Low hero</button>
+            <button class="pchip" data-preset="overhead">Overhead</button>
+            <button class="pchip" data-preset="dutch">Dutch tilt</button>
+            <button class="pchip" data-preset="macro">Macro</button>
+            <button class="pchip" data-preset="flat">Flat</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Rig</h3>
+          <div class="grid2">
+            <div class="field"><div class="head"><label>Distance</label><output data-out="distance"></output></div><input type="range" data-key="distance" min="1.4" max="6" step="0.05"></div>
+            <div class="field"><div class="head"><label>Field of view</label><output data-out="fov"></output></div><input type="range" data-key="fov" min="20" max="70" step="1"></div>
+            <div class="field"><div class="head"><label>Yaw</label><output data-out="yaw"></output></div><input type="range" data-key="yaw" min="-70" max="70" step="1"></div>
+            <div class="field"><div class="head"><label>Pitch</label><output data-out="pitch"></output></div><input type="range" data-key="pitch" min="-45" max="45" step="1"></div>
+            <div class="field"><div class="head"><label>Roll</label><output data-out="roll"></output></div><input type="range" data-key="roll" min="-30" max="30" step="0.5"></div>
+            <div class="field"><div class="head"><label>Follow smoothness</label><output data-out="follow"></output></div><input type="range" data-key="follow" min="0" max="100" step="1"></div>
+            <div class="field"><div class="head"><label>Vertical framing</label><output data-out="framing"></output></div><input type="range" data-key="framing" min="-0.6" max="0.6" step="0.01"></div>
+            <div class="field"><div class="head"><label>Handheld amount</label><output data-out="driftAmount"></output></div><input type="range" data-key="driftAmount" min="0" max="3" step="0.1"></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Motion</h3>
+          <div class="switches">
+            <label class="switch"><input type="checkbox" data-key="drift"><span class="k"></span>Handheld drift</label>
+            <label class="switch"><input type="checkbox" data-key="punch"><span class="k"></span>Keystroke punch</label>
+            <label class="switch"><input type="checkbox" data-key="intro"><span class="k"></span>Intro swing-in</label>
+            <label class="switch"><input type="checkbox" data-key="outro"><span class="k"></span>Outro pull-back</label>
+          </div>
+        </div>
+      </div>
+
+      <!-- MUSIC — free iTunes previews, Spotify sync, LRCLIB lyrics -->
+      <div class="panel" data-panel="music">
+        <h2 class="ptitle">The <em>score</em></h2>
+        <p class="psub">Pick a song. Glyphcut can type its lyrics as code, landing every line on the beat it's sung.</p>
+        <div class="card" id="spPicker">
+          <h3>Pick a song</h3>
+          <div class="stack">
+            <div class="seg" id="srcSeg">
+              <button type="button" data-src="itunes">Free <small>· iTunes</small></button>
+              <button type="button" data-src="spotify">Spotify</button>
+            </div>
+            <p class="hint" id="srcHint"></p>
+            <div class="row" style="flex-wrap:nowrap">
+              <input type="search" id="spSearch" placeholder="Search songs…" autocomplete="off">
+              <button class="btn" id="btnNowPlaying" title="Use what's playing">♪ Now playing</button>
+            </div>
+          </div>
+          <div class="results" id="spResults"></div>
+        </div>
+
+        <div class="card" id="spSetup">
+          <h3>Spotify setup <a class="spbrand" href="https://www.spotify.com" target="_blank" rel="noopener"><span class="splogo"></span>Powered by Spotify</a></h3>
+          <div class="stack">
+            <div class="field"><label>Client ID (from developer.spotify.com/dashboard)</label><input type="text" data-key="spClientId" placeholder="e.g. 3f1c…" autocomplete="off" spellcheck="false"></div>
+            <div class="field"><label>Redirect URI — add exactly this in your Spotify app settings</label>
+              <div class="uri"><code id="spRedirect"></code><button class="btn sm" id="btnCopyUri">Copy</button></div>
+            </div>
+            <div id="spEnvNote"></div>
+            <div class="row">
+              <button class="btn spotify" id="btnSpConnect">Connect Spotify</button>
+              <button class="btn sm" id="btnSpDisconnect">Disconnect</button>
+              <span class="hint" id="spStatus">Not connected</span>
+            </div>
+            <p class="hint">Auth runs fully in your browser (Authorization Code + PKCE). No client secret is used or stored.</p>
+          </div>
+        </div>
+
+        <div class="card" id="spTrackCard">
+          <h3>Selected track <a class="spbrand" id="spOpenLink" href="https://open.spotify.com" target="_blank" rel="noopener"></a></h3>
+          <div id="spTrack" class="hint">No track selected yet.</div>
+          <div class="row" style="margin-top:12px">
+            <button class="btn sm" id="btnFit">⤢ Fit to song</button>
+            <button class="btn sm" id="btnUsePreview">♫ Use 30s preview</button>
+            <button class="btn sm spotify" id="btnSpPlay">▶ Play in Spotify</button>
+            <button class="btn sm" id="btnSyncPreview">◉ Preview in sync</button>
+            <button class="btn sm" id="btnSpPause">❚❚ Pause Spotify</button>
+          </div>
+        </div>
+
+        <div class="card" id="lyrCard">
+          <h3>Lyrics auto-timing <a class="spbrand" href="https://lrclib.net" target="_blank" rel="noopener">Lyrics by LRCLIB ↗</a></h3>
+          <div class="stack">
+            <p class="hint" id="lyrStatus"></p>
+            <div class="pvrow" id="pvRow" hidden>
+              <div class="row" style="justify-content:space-between">
+                <span>Preview starts at <b class="mono" id="pvStart">not set</b> in the song</span>
+                <span class="row" style="gap:6px"><button class="btn sm nocase" data-pv="-250">−¼ s</button><button class="btn sm nocase" data-pv="250">+¼ s</button></span>
+              </div>
+              <p class="hint">An iTunes preview is a 30-second clip from somewhere in the song. Press <b>play</b> (space), then click a lyric below <b>the moment you hear it start</b>. Glyphcut then knows where the clip sits in the song.</p>
+            </div>
+            <div class="row">
+              <button class="btn primary" id="btnLyrType">⌨ Type the lyrics</button>
+              <button class="btn sm" id="btnLyrAuto">✦ Auto-time my code</button>
+              <button class="btn sm" id="btnLyrRestore" hidden>↩ Restore my code</button>
+            </div>
+            <p class="hint"><b>Type the lyrics</b> turns the song's lyrics into code and types each line right as it's sung. <b>Auto-time my code</b> keeps your own code and starts line 1 on lyric 1, line 2 on lyric 2, and so on.</p>
+            <div class="switches">
+              <label class="switch"><input type="checkbox" data-key="lyricTerm"><span class="k"></span>Show lyrics in terminal</label>
+            </div>
+            <div class="lyrics" id="lyrList"></div>
+          </div>
+        </div>
+
+        <div class="card" id="spTiming">
+          <h3>Line timing (sync mode) <span class="kbd">space = next line</span></h3>
+          <div class="stack">
+            <p class="hint">Press <b>Tap timing</b>: the song starts from the top (the preview or your audio file, or Spotify for Spotify tracks). Tap <b>Next line</b> on the beat where each line should start. Blank lines are skipped. Saved per track.</p>
+            <div class="row">
+              <button class="btn sm primary" id="btnTapStart">● Tap timing</button>
+              <button class="btn sm danger" id="btnTimingsClear">Clear timings</button>
+            </div>
+            <div class="tap" id="tapPanel">
+              <div class="row" style="justify-content:space-between"><div class="clock" id="tapClock">0:00.0</div><div class="mono hint" id="tapCount">0 / 0</div></div>
+              <div class="nextline" id="tapNext"></div>
+              <button class="btn spotify huge" id="btnTap">Next line ↵</button>
+              <div class="row"><button class="btn sm" id="btnTapUndo">↶ Undo</button><button class="btn sm" id="btnTapDone">✓ Done</button></div>
+            </div>
+            <div class="switches">
+              <label class="switch"><input type="checkbox" data-key="useTimings"><span class="k"></span>Use line timings</label>
+            </div>
+            <div class="field"><div class="head"><label>Global sync offset</label><output data-out="syncOffset"></output></div><input type="range" data-key="syncOffset" min="-1500" max="1500" step="10"></div>
+            <div class="timings" id="timingsList"></div>
+          </div>
+        </div>
+        <div class="note">Spotify audio can't be recorded. Load your own audio file, or screen-record your phone while Spotify plays in sync. Or pick a song in <b>Free · iTunes previews</b>: its 30-second preview is recorded into the video.</div>
+      </div>
+
+      <!-- EXPORT -->
+      <div class="panel" data-panel="export">
+        <h2 class="ptitle"><em>Deliver</em></h2>
+        <p class="psub">Rendered frame by frame, then encoded to H.264 MP4, ready for Reels, TikTok and Shorts.</p>
+        <div class="card">
+          <h3>Output</h3>
+          <div class="stack">
+            <div class="grid2">
+              <div class="field"><label>Resolution</label>
+                <select data-key="resolution">
+                  <option value="720">720 × 1280 (fast)</option>
+                  <option value="1080">1080 × 1920 (sharp)</option>
+                </select>
+              </div>
+              <div class="field"><div class="head"><label>End hold</label><output data-out="endHold"></output></div><input type="range" data-key="endHold" min="0" max="8" step="0.1"></div>
+            </div>
+            <div class="field"><label>Soundtrack (optional — mixed into the video)</label>
+              <div class="filepick"><button class="btn sm" id="btnAudioPick">Choose audio…</button><span id="audioName">No file</span><button class="btn sm" id="btnAudioClear">✕</button></div>
+              <input type="file" id="audioFile" accept="audio/*" hidden>
+            </div>
+            <div class="switches">
+              <label class="switch"><input type="checkbox" data-key="recordKeySounds"><span class="k"></span>Record key sounds</label>
+            </div>
+            <div class="note">Spotify audio can't be recorded. Load your own audio file, or screen-record your phone while Spotify plays in sync. Songs picked in <b>Music → Free · iTunes previews</b> load their 30-second preview here automatically.</div>
+          </div>
+        </div>
+        <div class="card" id="recCard">
+          <h3>Export</h3>
+          <div class="stack">
+            <div class="grid2">
+              <div class="field"><label>Quality</label>
+                <select data-key="ssaa">
+                  <option value="2">Studio · 2× supersampled</option>
+                  <option value="1.5">High · 1.5×</option>
+                  <option value="1">Draft · 1× (fastest)</option>
+                </select>
+              </div>
+              <div class="field"><label>Frame rate</label>
+                <select data-key="fps">
+                  <option value="60">60 fps (smoothest)</option>
+                  <option value="30">30 fps (smaller file)</option>
+                </select>
+              </div>
+            </div>
+            <button class="btn primary block recbtn" id="btnRecord">● Export video</button>
+            <div class="progress"><i id="recProgress"></i></div>
+            <p class="hint" id="recInfo">Every frame is rendered one by one at a fixed frame rate, so there are no dropped frames or stutter, even on a slow computer. Exporting takes a bit longer than the video plays.</p>
+            <div class="result" id="result" hidden>
+              <video id="resultVideo" controls playsinline loop></video>
+              <div class="stack">
+                <div class="spec" id="resultSpec"></div>
+                <a class="btn primary" id="downloadLink" download="glyphcut.mp4">Download</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+          </section>
+</div>
+<div class="toasts" id="toasts"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+/* =========================================================================
+   0. SMALL UTILITIES
+   ========================================================================= */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const damp = (k, dt) => 1 - Math.exp(-k * dt);           // frame-rate independent smoothing factor
+const easeInOutCubic = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const DEG = Math.PI / 180;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtClock = sec => { sec = Math.max(0, sec); const m = Math.floor(sec / 60); return `${m}:${(sec - m * 60).toFixed(1).padStart(4, '0')}`; };
+const fmtDur = ms => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function lsGet(k) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch { return null; } }
+function lsSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage full / blocked */ } }
+function rrect(c, x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  c.beginPath();
+  c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+}
+function toast(msg, kind = 'info', ms = 4800) {
+  const el = document.createElement('div');
+  el.className = `toast ${kind}`; el.textContent = msg;
+  $('#toasts').append(el);
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 320); }, ms);
+}
+const SPOTIFY_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#1ED760"/><path d="M6.4 9.3c3.8-1.1 8.2-.8 11.3 1.1M7 12.5c3.1-.8 6.6-.5 9.3 1.1M7.6 15.6c2.4-.6 5-.4 7.1.8" stroke="#000" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>';
+$$('.splogo').forEach(el => el.outerHTML = SPOTIFY_SVG);
+
+/* =========================================================================
+   1. SETTINGS (persisted to localStorage)
+   ========================================================================= */
+const SAMPLE_CODE = `use std::time::Duration;
+use heart::{Heart, Message, Panic, Status};
+
+/// runs every time the phone lights up
+pub fn feelings(msg: &Message) -> Result<Heart, Panic> {
+    let mut heart = Heart::new().with_hope(100);
+
+    if msg.status == Status::Read && msg.reply.is_none() {
+        let waited = msg.read_at.elapsed();
+        heart.hope -= waited.as_secs().min(100) as u8;
+
+        if waited > Duration::from_secs(60 * 60) {
+            // left on read. again.
+            return Err(Panic::overthinking("they saw it"));
+        }
+    }
+
+    match msg.reply {
+        Some(text) => heart.flutter(text.len()),
+        None => heart.refresh_chat(),
+    }
+
+    Ok(heart)
+}`;
+
+const DEFAULT_TERMINAL = [
+  '   Compiling feelings v0.1.0 (~/src/heart)',
+  'warning: unused variable `sleep`',
+  '    Finished `release` profile [optimized] target(s) in 0.42s',
+  '     Running `target/release/feelings`',
+].join('\n');
+
+const DEFAULT_AC = [
+  '★ your_handle | fn(&self) -> Flow',
+  'your_handle::glow | const',
+  'recommended | by your_handle',
+].join('\n');
+
+const DEFAULTS = {
+  tab: 'code',
+  // code
+  code: SAMPLE_CODE, fileName: 'feelings.rs', firstLine: 81,
+  speed: 14, humanize: true, punctPause: 250, startDelay: 1.2,
+  keySounds: true, keyVolume: 0.55,
+  // look
+  theme: 'onedark', glow: 0.9, blur: 50, grain: 0.15, vignette: 0.6, aberration: 0.15,
+  reflection: true, squiggles: true, autocomplete: true, terminal: true,
+  hotGlow: true, caretGlow: true, sparks: true, dust: true, card: false, termNowPlaying: true,
+  acItems: DEFAULT_AC, terminalText: DEFAULT_TERMINAL,
+  // camera
+  preset: 'cinematic', distance: 3.0, fov: 40, yaw: -28, pitch: -14, roll: -4, follow: 55, framing: -0.2,
+  drift: true, driftAmount: 1, punch: true, intro: true, outro: true,
+  // export
+  resolution: '1080', ssaa: '2', fps: '60', endHold: 2.5, recordKeySounds: true,
+  v: 3,
+  // spotify
+  spClientId: '', track: null, useTimings: true, syncOffset: 0,
+  // free music (iTunes previews + LRCLIB lyrics)
+  musicSource: 'itunes', lyricTerm: true, lyricsCode: false, codeBackup: '', fileBackup: '',
+};
+const LS_SETTINGS = 'typecast.settings.v1';
+const S = (() => {
+  const saved = lsGet(LS_SETTINGS), o = { ...DEFAULTS, ...(saved && typeof saved === 'object' ? saved : {}) };
+  if (saved && !saved.v) {            // v1 → v2: cleaner look + sharper default output (only untouched values)
+    if (o.grain === 0.45) o.grain = DEFAULTS.grain;
+    if (o.aberration === 0.35) o.aberration = DEFAULTS.aberration;
+    if (o.resolution === '720') o.resolution = DEFAULTS.resolution;
+    o.v = 2;
+  }
+  if (saved && (saved.v || 1) < 3) { o.card = false; o.v = 3; }   // v3: song info lives in the terminal, not a floating card
+  return o;
+})();
+let saveTimer = 0;
+function saveSettings() { clearTimeout(saveTimer); saveTimer = setTimeout(() => lsSet(LS_SETTINGS, S), 250); }
+
+/* =========================================================================
+   2. THEMES
+   ========================================================================= */
+const THEMES = {
+  onedark: {
+    bg: '#07090d', panel: '#0a0d12', tab: '#090b10',
+    keyword: '#c678dd', type: '#56b6c2', fn: '#61afef', prop: '#d19a66', ident: '#e5c07b',
+    string: '#98c379', number: '#d19a66', comment: '#5c6370', punct: '#abb2bf',
+    gutter: '#353b46', gutterActive: '#a9b1c0', accent: '#528bff', rgb: '82,139,255', caret: '#5f97ff',
+    error: '#ff5f56', green: '#98c379', yellow: '#e5c07b', red: '#e06c75', pink: '#c678dd', text: '#9da5b4',
+  },
+  tokyo: {
+    bg: '#06070d', panel: '#0a0b13', tab: '#08090f',
+    keyword: '#bb9af7', type: '#2ac3de', fn: '#7aa2f7', prop: '#ff9e64', ident: '#e0af68',
+    string: '#9ece6a', number: '#ff9e64', comment: '#565f89', punct: '#a9b1d6',
+    gutter: '#2f3449', gutterActive: '#a9b1d6', accent: '#7aa2f7', rgb: '122,162,247', caret: '#7aa2f7',
+    error: '#f7768e', green: '#9ece6a', yellow: '#e0af68', red: '#f7768e', pink: '#bb9af7', text: '#9aa5ce',
+  },
+  dracula: {
+    bg: '#08070c', panel: '#0d0b13', tab: '#0a0910',
+    keyword: '#ff79c6', type: '#8be9fd', fn: '#50fa7b', prop: '#ffb86c', ident: '#f8f8f2',
+    string: '#f1fa8c', number: '#bd93f9', comment: '#6272a4', punct: '#d6d6e0',
+    gutter: '#3a3650', gutterActive: '#d6d6e0', accent: '#bd93f9', rgb: '189,147,249', caret: '#c9a6ff',
+    error: '#ff5555', green: '#50fa7b', yellow: '#f1fa8c', red: '#ff5555', pink: '#ff79c6', text: '#a9a9c2',
+  },
+};
+const TH = () => THEMES[S.theme] || THEMES.onedark;
+
+/* =========================================================================
+   3. TOKENIZER — classifies tokens using the FULL source line so colors never
+      flicker while a word is still half typed.
+   ========================================================================= */
+const TYPES = ['ws', 'punct', 'keyword', 'type', 'fn', 'prop', 'ident', 'string', 'number', 'comment'];
+const TYPE_IDX = Object.fromEntries(TYPES.map((t, i) => [t, i]));
+const KEYWORDS = new Set((
+  'fn let mut if else return match impl pub struct use for in while loop const self async await ' +
+  'enum trait type where mod crate super as dyn move ref break continue unsafe static extern true false Self ' +
+  'function var class new this import export from default try catch throw yield typeof instanceof of null undefined void delete ' +
+  'def elif lambda pass with None True False and or not is raise except finally global nonlocal ' +
+  'func package interface go defer chan select case switch'
+).split(/\s+/));
+const IDENT_START = /[A-Za-z_$]/, IDENT = /[A-Za-z0-9_$]/;
+
+function classifyIdent(word, line, j) {
+  const before = line[j - word.length - 1];
+  // `Heart::new(` / `.from(` → method call even if the word is a keyword in another language
+  if (KEYWORDS.has(word) && !(line[j] === '(' && (before === '.' || before === ':'))) return 'keyword';
+  if (/^[A-Z]/.test(word)) return 'type';
+  const n1 = line[j], n2 = line[j + 1];
+  if (n1 === '(' || (n1 === '!' && n2 !== '=')) return 'fn';            // calls and macros
+  if ((n1 === '.' && n2 !== '.') || (n1 === ':' && n2 === ':')) return 'prop';
+  return 'ident';
+}
+
+function tokenizeLine(line, st) {
+  const out = [], n = line.length;
+  const push = (s, e, type) => { if (e > s) out.push({ s, e, type }); };
+  let i = 0;
+  while (i < n) {
+    if (st.block) {                                     // inside /* ... */
+      const end = line.indexOf('*/', i);
+      if (end < 0) { push(i, n, 'comment'); return out; }
+      push(i, end + 2, 'comment'); i = end + 2; st.block = false; continue;
+    }
+    const c = line[i], c2 = line[i + 1];
+    if (c === ' ') { let j = i + 1; while (j < n && line[j] === ' ') j++; push(i, j, 'ws'); i = j; continue; }
+    if (c === '/' && c2 === '/') { push(i, n, 'comment'); return out; }
+    if (c === '/' && c2 === '*') { st.block = true; push(i, i + 2, 'comment'); i += 2; continue; }
+    if (c === '#') {
+      if (c2 === '[' || c2 === '!') { push(i, i + 2, 'punct'); i += 2; continue; }      // rust attribute
+      const pp = /^#(include|define|ifdef|ifndef|endif|if|pragma|import)\b/.exec(line.slice(i));
+      if (pp) { push(i, i + pp[0].length, 'keyword'); i += pp[0].length; continue; }
+      push(i, n, 'comment'); return out;                                                 // python/shell comment
+    }
+    if (c === '"' || c === '`' || (c === "'" && isQuoteString(line, i))) {
+      let j = i + 1;
+      while (j < n) { if (line[j] === '\\') { j += 2; continue; } if (line[j] === c) { j++; break; } j++; }
+      push(i, Math.min(j, n), 'string'); i = j; continue;
+    }
+    if (c === "'") {                                    // rust lifetime / label
+      let j = i + 1; while (j < n && IDENT.test(line[j])) j++;
+      push(i, Math.max(j, i + 1), j > i + 1 ? 'type' : 'punct'); i = Math.max(j, i + 1); continue;
+    }
+    if (/[0-9]/.test(c)) {
+      const m = /^(0x[0-9a-fA-F_]+|0b[01_]+|[0-9][0-9_]*(\.[0-9][0-9_]*)?([eE][+-]?[0-9]+)?)([a-z]+[0-9]*)?/.exec(line.slice(i));
+      const len = m ? m[0].length : 1; push(i, i + len, 'number'); i += len; continue;
+    }
+    if (IDENT_START.test(c)) {
+      let j = i + 1; while (j < n && IDENT.test(line[j])) j++;
+      push(i, j, classifyIdent(line.slice(i, j), line, j)); i = j; continue;
+    }
+    // punctuation / operators (grouped)
+    let j = i + 1;
+    while (j < n && /[^\sA-Za-z0-9_$"'`#]/.test(line[j]) && !(line[j] === '/' && (line[j + 1] === '/' || line[j + 1] === '*'))) j++;
+    push(i, j, 'punct'); i = j;
+  }
+  return out;
+}
+function isQuoteString(line, i) {
+  // 'x' or '\n' → char literal; &'a / <'a / 'static → lifetime; otherwise a string if it closes later.
+  if (line[i + 1] === '\\' || line[i + 2] === "'") return true;
+  let p = i - 1; while (p >= 0 && line[p] === ' ') p--;
+  if (line[p] === '&' || line[p] === '<' || line.startsWith("'static", i)) return false;
+  return line.indexOf("'", i + 1) > 0;
+}
+
+/* =========================================================================
+   4. DOCUMENT MODEL — lines, tokens, per-char types, indentation
+   ========================================================================= */
+let DOC = null;
+function buildDoc(src) {
+  src = String(src || '').replace(/\r\n?/g, '\n').replace(/\t/g, '    ').replace(/[ \t]+$/gm, '').replace(/\s+$/, '');
+  const texts = src.split('\n');
+  const st = { block: false };
+  const lines = texts.map(text => {
+    const toks = tokenizeLine(text, st);
+    const types = new Uint8Array(text.length);
+    for (const t of toks) types.fill(TYPE_IDX[t.type], t.s, t.e);
+    return { text, toks, types, indent: text.match(/^ */)[0].length, blank: text.trim() === '' };
+  });
+  // indent guides: blank lines borrow the smaller indent of their neighbours
+  lines.forEach((l, i) => {
+    if (!l.blank) { l.guide = l.indent; return; }
+    let a = 0, b = 0;
+    for (let k = i - 1; k >= 0; k--) if (!lines[k].blank) { a = lines[k].indent; break; }
+    for (let k = i + 1; k < lines.length; k++) if (!lines[k].blank) { b = lines[k].indent; break; }
+    l.guide = Math.min(a, b);
+  });
+  const lineStarts = []; let p = 0;
+  for (const t of texts) { lineStarts.push(p); p += t.length + 1; }
+  return { src, lines, lineStarts, length: src.length };
+}
+function lineOf(idx) {           // last line whose start <= idx
+  const ls = DOC.lineStarts; let lo = 0, hi = ls.length - 1;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (ls[m] <= idx) lo = m; else hi = m - 1; }
+  return lo;
+}
+function caretFor(n) {
+  if (!DOC.length) return { line: 0, col: 0 };
+  const idx = Math.min(n, DOC.length), li = lineOf(idx);
+  return { line: li, col: idx - DOC.lineStarts[li] };
+}
+
+/* =========================================================================
+   5. TYPING ENGINE — precomputes the time (seconds) at which every character
+      appears. Playback is then just "how many chars have time <= now", which
+      makes preview, recording and Spotify sync all deterministic.
+   ========================================================================= */
+let sched = { times: new Float64Array(0), end: 0, first: 0, introDur: 1.5, synced: false };
+
+function buildSchedule() {
+  const timings = activeTimings();
+  const sc = timings ? buildSyncSchedule(timings) : buildSpeedSchedule();
+  joinClusters(sc.times, DOC.src);
+  return sc;
+}
+// A user-perceived character can be several code units (Hindi/Bengali vowel signs, emoji, accents
+// typed as combining marks). Reveal each cluster in one keystroke so a half-built letter (◌ा) never shows.
+const GRAPHEMES = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+function joinClusters(T, src) {
+  if (!GRAPHEMES || !/[^\x00-\x7f]/.test(src)) return;                  // plain ASCII: nothing to join
+  for (const { index, segment } of GRAPHEMES.segment(src)) {
+    for (let k = 1; k < segment.length; k++) T[index + k] = T[index];
+  }
+}
+
+function buildSpeedSchedule() {
+  const src = DOC.src, N = src.length, T = new Float64Array(N);
+  const rnd = mulberry32(1337);                       // seeded → the recording matches the preview
+  const base = 1 / Math.max(0.25, S.speed), pause = S.punctPause / 1000;
+  let t = S.startDelay, i = 0;
+  while (i < N) {
+    const c = src[i];
+    t += base * (S.humanize ? 0.5 + rnd() : 1);
+    T[i] = t;
+    if (c === '\n') {
+      let j = i + 1;
+      while (j < N && src[j] === ' ') { T[j] = t; j++; }   // auto-indent: leading spaces appear instantly
+      t += pause; i = j; continue;
+    }
+    if (c === ';' || c === '{' || c === '}') t += pause;
+    i++;
+  }
+  const end = N ? T[N - 1] : S.startDelay;
+  return { times: T, end, first: N ? T[0] : S.startDelay, introDur: clamp(S.startDelay + 0.6, 1.0, 3.2), synced: false };
+}
+
+function buildSyncSchedule(ts) {
+  // ts[line] = seconds (song time) at which that line should start, or null.
+  const src = DOC.src, N = src.length, T = new Float64Array(N), L = DOC.lines;
+  const base = 1 / Math.max(0.25, S.speed), rnd = mulberry32(7);
+  let last = 0;                                        // time of the last scheduled char
+  const nextTimed = li => { for (let k = li + 1; k < L.length; k++) if (ts[k] != null) return ts[k]; return null; };
+  for (let li = 0; li < L.length; li++) {
+    const line = L[li], start = DOC.lineStarts[li];
+    let t0 = ts[li] != null ? ts[li] : (li === 0 ? (ts.find(v => v != null) ?? 0) : last + (line.blank ? 0.06 : 0.25));
+    t0 = Math.max(t0, last + 0.005);
+    if (li > 0) T[start - 1] = t0;                     // the newline that moves the caret here
+    for (let k = 0; k < line.indent && k < line.text.length; k++) T[start + k] = t0;
+    const count = line.text.length - line.indent;
+    if (count > 0) {
+      const nt = nextTimed(li);
+      let t1 = (ts[li] != null && nt != null) ? nt - Math.min(0.15, (nt - t0) * 0.1) : t0 + count * base;
+      t1 = Math.max(t1, t0 + 0.04 * count);
+      // humanized weights, normalised so the line ends exactly at t1
+      const w = []; let sum = 0;
+      for (let k = 0; k < count; k++) { const v = S.humanize ? 0.5 + rnd() : 1; w.push(v); sum += v; }
+      let acc = 0;
+      for (let k = 0; k < count; k++) { acc += w[k]; T[start + line.indent + k] = t0 + (acc / sum) * (t1 - t0); }
+      last = T[start + line.text.length - 1];
+    } else last = t0;
+  }
+  const first = N ? T[0] : 0;
+  return { times: T, end: N ? T[N - 1] : 0, first, introDur: clamp(first, 0.8, 3.2), synced: true };
+}
+
+function countTyped(times, t) {
+  let lo = 0, hi = times.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (times[m] <= t) lo = m + 1; else hi = m; }
+  return lo;
+}
+
+/* =========================================================================
+   6. EDITOR TEXTURE — the whole editor is drawn into a 3072×1536 2D canvas
+      that becomes a CanvasTexture on a plane. Redrawn only when dirty.
+   ========================================================================= */
+const TW = 3072, THt = 1536;          // texture size
+const PW = 4.8, PH = PW * THt / TW;   // plane size in world units
+const FONT = 58, LINE_H = 90, TAB_H = 104, TERM_H = 330;
+const GUTTER_R = 236, TEXT_X = 318;
+const F_MAIN = `500 ${FONT}px "JetBrains Mono", monospace`;
+const F_ITAL = `italic 400 ${FONT}px "JetBrains Mono", monospace`;
+let charW = FONT * 0.6;
+// x of a column. ASCII lines are a strict monospace grid; lines with other scripts (Hindi, Arabic,
+// CJK, emoji…) are measured, because those glyphs don't sit one-per-cell.
+const mctx = document.createElement('canvas').getContext('2d');
+const xCache = new Map();
+function colX(li, col) {
+  const text = DOC.lines[li]?.text ?? '';
+  if (!/[^\x00-\x7f]/.test(text)) return TEXT_X + col * charW;
+  let a = xCache.get(text);
+  if (!a) {
+    if (xCache.size > 400) xCache.clear();
+    mctx.font = F_MAIN; a = new Float32Array(text.length + 1);
+    for (let k = 1; k <= text.length; k++) a[k] = mctx.measureText(text.slice(0, k)).width;
+    xCache.set(text, a);
+  }
+  return TEXT_X + a[Math.min(col, text.length)];
+}
+
+const TEX_K = 4 / 3;                  // the editor is painted at 4096×2048 (layout stays in 3072 units) → crisper glyphs up close
+const edCanvas = document.createElement('canvas'); edCanvas.width = TW * TEX_K; edCanvas.height = THt * TEX_K;
+const ec = edCanvas.getContext('2d');
+const reflCanvas = document.createElement('canvas'); reflCanvas.width = TW; reflCanvas.height = LINE_H;
+const rc = reflCanvas.getContext('2d');
+
+const view = { line: 0, col: 0, scroll: 0, caretOn: true, popupA: 0, acCol: 0, finished: false, t: 0, typed: 0 };
+const codeTop = () => TAB_H;
+const codeBot = () => S.terminal ? THt - TERM_H : THt;
+const anchorTop = () => codeTop() + (codeBot() - codeTop()) * 0.56 - LINE_H / 2;
+const lineTop = li => codeTop() + li * LINE_H - view.scroll;
+const scrollTargetFor = li => codeTop() + li * LINE_H - anchorTop();
+
+let curFont = '';
+function setFont(c, f) { if (c === ec ? curFont !== f : true) { c.font = f; if (c === ec) curFont = f; } }
+
+function drawLineText(c, li, upto, yMid) {
+  const L = DOC.lines[li]; if (!L || upto <= 0) return;
+  const th = TH();
+  for (const tk of L.toks) {
+    if (tk.s >= upto) break;
+    if (tk.type === 'ws') continue;
+    setFont(c, tk.type === 'comment' ? F_ITAL : F_MAIN);
+    c.fillStyle = th[tk.type];
+    c.fillText(L.text.slice(tk.s, Math.min(tk.e, upto)), colX(li, tk.s), yMid);
+  }
+}
+
+function acItems() {
+  return String(S.acItems || '').split('\n').map(s => s.trim()).filter(Boolean).slice(0, 6).map(l => {
+    const [a, ...b] = l.split('|'); return { label: a.trim(), detail: b.join('|').trim() };
+  });
+}
+
+function drawEditor() {
+  const th = TH(), c = ec;
+  const cTop = codeTop(), cBot = codeBot();
+  c.save();
+  c.setTransform(TEX_K, 0, 0, TEX_K, 0, 0);
+  c.textBaseline = 'middle';
+  c.fillStyle = th.bg; c.fillRect(0, 0, TW, THt);
+
+  // -------- code area (clipped between tab bar and terminal) --------
+  c.save();
+  c.beginPath(); c.rect(0, cTop, TW, cBot - cTop); c.clip();
+  const curTop = lineTop(view.line);
+  const caretX = colX(view.line, view.col), caretY = curTop + LINE_H / 2;
+
+  // caret light: the caret softly illuminates the screen around it
+  if (S.caretGlow) {
+    const g = c.createRadialGradient(caretX, caretY, 0, caretX, caretY, 420);
+    g.addColorStop(0, `rgba(${th.rgb},0.12)`); g.addColorStop(0.4, `rgba(${th.rgb},0.04)`); g.addColorStop(1, `rgba(${th.rgb},0)`);
+    c.fillStyle = g; c.fillRect(caretX - 420, caretY - 420, 840, 840);
+  }
+
+  // current-line band with thin borders
+  c.fillStyle = `rgba(${th.rgb},0.075)`; c.fillRect(0, curTop, TW, LINE_H);
+  c.fillStyle = `rgba(${th.rgb},0.24)`; c.fillRect(0, curTop, TW, 2); c.fillRect(0, curTop + LINE_H - 2, TW, 2);
+
+  const first = Math.max(0, Math.floor((view.scroll - cTop) / LINE_H) - 1);
+  const last = Math.min(view.line, DOC.lines.length - 1, Math.ceil((view.scroll + cBot) / LINE_H) + 1);
+
+  // indent guides
+  c.fillStyle = 'rgba(255,255,255,0.045)';
+  for (let li = first; li <= last; li++) {
+    const L = DOC.lines[li]; const y = lineTop(li);
+    for (let k = 4; k <= L.guide; k += 4) c.fillRect(TEXT_X + (k - 4) * charW + 4, y, 2, LINE_H);
+  }
+
+  // code text
+  for (let li = first; li <= last; li++) {
+    drawLineText(c, li, li === view.line ? view.col : DOC.lines[li].text.length, lineTop(li) + LINE_H / 2 + 2);
+  }
+
+  // hot keystrokes: freshly typed characters flash white-hot and cool into their color
+  if (S.hotGlow && view.typed > 0) {
+    let drawn = 0;
+    for (let k = view.typed - 1; k >= 0 && drawn < 14; k--) {
+      const age = view.t - sched.times[k];
+      if (age > 0.32) break;
+      let ch = DOC.src[k]; if (ch === ' ' || ch === '\n' || /[\p{M}\u200d]/u.test(ch)) continue;   // marks glow with their letter
+      const li = lineOf(k), col = k - DOC.lineStarts[li], ty = TYPES[DOC.lines[li].types[col]];
+      for (let j = k + 1; j < view.typed && /[\p{M}\u200d]/u.test(DOC.src[j]); j++) ch += DOC.src[j];
+      const a = 1 - age / 0.32;
+      setFont(c, ty === 'comment' ? F_ITAL : F_MAIN);
+      c.save();
+      c.globalAlpha = a * 0.9; c.shadowColor = th[ty] || th.punct; c.shadowBlur = 34 * a;
+      c.fillStyle = '#ffffff';
+      c.fillText(ch, colX(li, col), lineTop(li) + LINE_H / 2 + 2);
+      c.restore(); drawn++;
+    }
+  }
+
+  // reflection of the current line (flipped, ~15% opacity, fading out)
+  if (S.reflection && view.col > 0) {
+    rc.setTransform(1, 0, 0, 1, 0, 0);
+    rc.clearRect(0, 0, TW, LINE_H);
+    rc.globalCompositeOperation = 'source-over';
+    rc.textBaseline = 'middle';
+    drawLineText(rc, view.line, view.col, LINE_H / 2 + 2);
+    rc.globalCompositeOperation = 'destination-in';
+    const fg = rc.createLinearGradient(0, 0, 0, LINE_H);
+    fg.addColorStop(0, 'rgba(0,0,0,0)'); fg.addColorStop(0.45, 'rgba(0,0,0,0.25)'); fg.addColorStop(1, 'rgba(0,0,0,1)');
+    rc.fillStyle = fg; rc.fillRect(0, 0, TW, LINE_H);
+    rc.globalCompositeOperation = 'source-over';
+    c.save();
+    c.globalAlpha = 0.15;
+    c.filter = 'blur(1.5px)';
+    c.translate(0, curTop + LINE_H + LINE_H * 0.9);
+    c.scale(1, -0.9);
+    c.drawImage(reflCanvas, 0, 0);
+    c.restore();
+  }
+
+  // red squiggle under the identifier being typed (only while it's still incomplete)
+  if (S.squiggles && view.col > 0 && !view.finished) {
+    const L = DOC.lines[view.line];
+    const tyPrev = L.types[view.col - 1];
+    if ((tyPrev === TYPE_IDX.ident || tyPrev === TYPE_IDX.fn || tyPrev === TYPE_IDX.prop || tyPrev === TYPE_IDX.type) &&
+        IDENT.test(L.text[view.col] || '')) {
+      let s = view.col - 1; while (s > 0 && IDENT.test(L.text[s - 1])) s--;
+      const x0 = colX(view.line, s), x1 = caretX - 2, y = curTop + LINE_H - 15;
+      c.beginPath();
+      for (let x = x0; x <= x1; x += 3) { const yy = y + Math.sin((x - x0) / 7.5) * 5; x === x0 ? c.moveTo(x, yy) : c.lineTo(x, yy); }
+      c.strokeStyle = th.error; c.lineWidth = 3.5; c.shadowColor = th.error; c.shadowBlur = 10; c.stroke(); c.shadowBlur = 0;
+    }
+  }
+
+  // caret
+  if (view.caretOn) {
+    c.save();
+    c.fillStyle = th.caret; c.shadowColor = th.caret; c.shadowBlur = 28;
+    c.fillRect(caretX - 2, curTop + 13, 5, LINE_H - 26);
+    c.restore();
+  }
+
+  // gutter: change bars + line numbers (current one brighter)
+  setFont(c, `500 ${Math.round(FONT * 0.82)}px "JetBrains Mono", monospace`);
+  c.textAlign = 'right';
+  for (let li = first; li <= last; li++) {
+    const y = lineTop(li);
+    c.fillStyle = li === view.line ? th.gutterActive : th.gutter;
+    c.fillText(String(S.firstLine + li), GUTTER_R, y + LINE_H / 2 + 2);
+    c.fillStyle = 'rgba(152,195,121,0.28)'; c.fillRect(GUTTER_R + 30, y + 6, 6, LINE_H - 12);
+  }
+  c.textAlign = 'left';
+  c.restore(); // end code clip
+
+  drawTabBar(c, th);
+  if (S.terminal) drawTerminal(c, th);
+  if (view.popupA > 0.003) drawPopup(c, th, curTop);
+  c.restore();
+}
+
+function siblingTabs(name) {
+  const ext = (name.split('.').pop() || '').toLowerCase();
+  if (ext === 'rs') return ['heart.rs', 'Cargo.toml'];
+  if (['js', 'ts', 'jsx', 'tsx'].includes(ext)) return ['utils.' + ext, 'package.json'];
+  if (ext === 'py') return ['utils.py', 'requirements.txt'];
+  if (ext === 'go') return ['util.go', 'go.mod'];
+  return ['README.md', 'config.json'];
+}
+function extColor(name) {
+  const ext = (name.split('.').pop() || '').toLowerCase();
+  return { rs: '#dea584', js: '#f1e05a', ts: '#3178c6', tsx: '#3178c6', jsx: '#f1e05a', py: '#3572a5', go: '#00add8', toml: '#9c4221', json: '#cbcb41', md: '#519aba' }[ext] || '#8d96a8';
+}
+
+function drawTabBar(c, th) {
+  c.fillStyle = th.tab; c.fillRect(0, 0, TW, TAB_H);
+  const names = [S.fileName || 'main.rs', ...siblingTabs(S.fileName || 'main.rs')];
+  let x = 0;
+  names.forEach((name, i) => {
+    setFont(c, `500 36px "JetBrains Mono", monospace`);
+    const w = c.measureText(name).width + 190;
+    if (i === 0) {
+      c.fillStyle = th.bg; c.fillRect(x, 0, w, TAB_H);
+      c.fillStyle = th.accent; c.fillRect(x, 0, w, 5);
+    } else { c.fillStyle = 'rgba(255,255,255,0.04)'; c.fillRect(x + w - 2, 22, 2, TAB_H - 44); }
+    c.fillStyle = extColor(name); rrect(c, x + 46, TAB_H / 2 - 15, 30, 30, 8); c.fill();
+    c.fillStyle = i === 0 ? '#dfe3ea' : '#5d6574';
+    c.fillText(name, x + 96, TAB_H / 2 + 2);
+    if (i === 0) { c.fillStyle = '#6b7383'; c.fillText('×', x + w - 56, TAB_H / 2 + 2); }
+    x += w;
+  });
+  c.fillStyle = 'rgba(255,255,255,0.05)'; c.fillRect(0, TAB_H - 2, TW, 2);
+}
+
+function termSegments(line, th) {
+  let m;
+  if ((m = /^(\s*)(Compiling|Finished|Running|Checking|Building|Fresh)(\b.*)$/.exec(line))) return [[m[1], th.text], [m[2], th.green, true], [m[3], th.text]];
+  if ((m = /^(warning)(.*)$/i.exec(line))) return [[m[1], th.yellow, true], [m[2], th.text]];
+  if ((m = /^(error)(.*)$/i.exec(line))) return [[m[1], th.red, true], [m[2], th.text]];
+  if ((m = /^(♫ )(.*)$/.exec(line))) return [[m[1], th.pink, true], [m[2], '#ffffff', false, true]];   // live lyric output
+  if ((m = /^(♪)(.*)$/.exec(line))) return [[m[1], th.pink, true], [m[2], '#d7dae0']];
+  return [[line, th.text]];
+}
+const NP_CELLS = 14;
+const trunc = (str, n) => (str = String(str || '')).length > n ? str.slice(0, n - 1) + '…' : str;
+function nowPlayingRows(th) {
+  const t = S.track;
+  if (!t || !S.termNowPlaying) return null;
+  const sec = Math.max(0, songNowMs() / 1000), dur = Math.max(1, t.duration_ms / 1000);
+  const k = Math.round(clamp(sec / dur, 0, 1) * NP_CELLS);
+  return [
+    // compact enough to sit inside the shot: ♪ Track("Perfect", "Ed Sheeran")
+    [['♪ ', th.pink, true], ['Track', th.type], ['(', th.punct], [`"${trunc(t.title, 22)}"`, th.string],
+     [', ', th.punct], [`"${trunc(firstArtist(t.artists), 16)}"`, th.string], [')', th.punct]],
+    [['▶ ', th.green, true], [fmtDur(sec * 1000) + ' ', th.text], ['━'.repeat(k), th.green], ['●', '#ffffff'],
+     ['─'.repeat(NP_CELLS - k), th.comment], [' ' + fmtDur(t.duration_ms), th.text]],
+  ];
+}
+let npKey = '';
+// terminal output rows live on their own transparent layer (see termMesh) so they can slide to stay in frame
+const TROWS_TOP = THt - TERM_H + 92, TROWS_H = THt - TROWS_TOP;
+const termCanvas = document.createElement('canvas'); termCanvas.width = TW * TEX_K; termCanvas.height = Math.round(TROWS_H * TEX_K);
+const tcx = termCanvas.getContext('2d');
+let termDirty = true;
+function drawTermRows() {
+  const c = tcx, th = TH();
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, termCanvas.width, termCanvas.height);
+  c.setTransform(TEX_K, 0, 0, TEX_K, 0, 0);
+  c.textBaseline = 'middle';
+  c.save(); c.globalAlpha = 0.86;
+  let lines = String(S.terminalText || '').split('\n').slice(0, 5);
+  // the "program" prints the song's lyrics as they're sung; output scrolls so the newest stays in frame
+  const showLyrics = S.lyricTerm && !S.lyricsCode && lyr.cur >= 0;
+  if (showLyrics) lines = [...lines, ...lyr.lines.slice(Math.max(0, lyr.cur - 2), lyr.cur + 1).map(l => '♫ ' + l.text)].slice(-3);
+  let rows = lines.map(l => termSegments(l, th));
+  const np = nowPlayingRows(th);
+  if (np) {
+    // top rows are the ones the camera sees: Track { … }, progress, then the lyric (or the run line)
+    const running = lines.find(l => /^\s*Running\b/.test(l));
+    rows = [...np, ...(showLyrics ? [termSegments('♫ ' + lyr.lines[lyr.cur].text, th)] : running ? [termSegments(running, th)] : [])];
+  }
+  let y = 40;
+  const tx = TEXT_X - 40;                     // fixed: lines up with the code column
+  rows.forEach(segs => {
+    let xx = tx;
+    for (const [txt, col, bold, italic] of segs) {
+      c.font = `${italic ? 'italic ' : ''}${bold ? 700 : 400} 38px "JetBrains Mono", monospace`;
+      const shown = ellipsize(c, txt, TW - 90 - xx);
+      c.fillStyle = col; c.fillText(shown, xx, y); xx += c.measureText(shown).width;
+    }
+    y += 50;
+  });
+  if (!np && !showLyrics && lines.length < 5) {
+    c.font = `700 38px "JetBrains Mono", monospace`;
+    c.fillStyle = th.green; c.fillText('❯', tx, y);
+    c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(tx + 50, y - 20, 22, 40);
+  }
+  c.restore();
+}
+
+function drawTerminal(c, th) {
+  const y0 = THt - TERM_H;
+  c.fillStyle = th.panel; c.fillRect(0, y0, TW, TERM_H);
+  c.fillStyle = 'rgba(255,255,255,0.07)'; c.fillRect(0, y0, TW, 2);
+  setFont(c, `700 30px "JetBrains Mono", monospace`);
+  let x = 90;
+  ['PROBLEMS', 'OUTPUT', 'DEBUG CONSOLE', 'TERMINAL'].forEach(t => {
+    const on = t === 'TERMINAL';
+    c.fillStyle = on ? '#d7dae0' : '#4f5664'; c.fillText(t, x, y0 + 52);
+    const w = c.measureText(t).width;
+    if (on) { c.fillStyle = th.accent; c.fillRect(x, y0 + 80, w, 4); }
+    if (t === 'PROBLEMS') { c.fillStyle = th.yellow; rrect(c, x + w + 14, y0 + 34, 38, 36, 18); c.fill(); c.fillStyle = '#111'; c.fillText('1', x + w + 23, y0 + 53); x += 60; }
+    x += w + 70;
+  });
+}
+
+function drawPopup(c, th, curTop) {
+  const items = acItems(); if (!items.length) return;
+  const a = view.popupA;
+  const fL = `500 42px "JetBrains Mono", monospace`, fD = `400 34px "JetBrains Mono", monospace`;
+  setFont(c, fL); const lw = Math.max(...items.map(i => c.measureText(i.label).width));
+  setFont(c, fD); const dw = Math.max(...items.map(i => c.measureText(i.detail).width));
+  const rowH = 76, pad = 14;
+  const w = Math.max(860, 120 + lw + 90 + dw + 40), h = items.length * rowH + pad * 2;
+  let x = colX(view.line, view.acCol) - 100;
+  x = clamp(x, TEXT_X - 60, TW - w - 40);
+  const y = curTop + LINE_H + 12 + (1 - a) * 18;
+  c.save();
+  c.globalAlpha = a;
+  c.shadowColor = 'rgba(0,0,0,0.75)'; c.shadowBlur = 70; c.shadowOffsetY = 24;
+  rrect(c, x, y, w, h, 22); c.fillStyle = '#0c1017'; c.fill();
+  c.shadowColor = 'transparent';
+  c.lineWidth = 3; c.strokeStyle = `rgba(${th.rgb},0.6)`; c.stroke();
+  items.forEach((it, i) => {
+    const ry = y + pad + i * rowH;
+    if (i === 0) { rrect(c, x + 10, ry, w - 20, rowH, 14); c.fillStyle = `rgba(${th.rgb},0.30)`; c.fill(); }
+    const isFn = /fn|\(/.test(it.detail), isConst = /const/.test(it.detail);
+    const ic = isFn ? th.keyword : isConst ? th.fn : th.prop;
+    rrect(c, x + 30, ry + 15, 46, 46, 10); c.fillStyle = ic; c.globalAlpha = a * 0.22; c.fill(); c.globalAlpha = a;
+    setFont(c, `700 32px "JetBrains Mono", monospace`); c.fillStyle = ic; c.textAlign = 'center';
+    c.fillText(isFn ? 'ƒ' : isConst ? 'c' : '◆', x + 53, ry + rowH / 2 + 2);
+    c.textAlign = 'left';
+    setFont(c, fL); c.fillStyle = i === 0 ? '#ffffff' : '#c3c9d4'; c.fillText(it.label, x + 100, ry + rowH / 2 + 2);
+    setFont(c, fD); c.fillStyle = i === 0 ? '#9fb3d9' : '#5f6878'; c.textAlign = 'right';
+    c.fillText(it.detail, x + w - 34, ry + rowH / 2 + 2); c.textAlign = 'left';
+  });
+  c.restore();
+}
+
+/* =========================================================================
+   7. THREE.JS SCENE — editor plane + an "fx" scene (sparks, bokeh dust,
+      floating now-playing card) rendered after depth of field.
+   ========================================================================= */
+const canvas = $('#view');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(1);
+renderer.toneMapping = THREE.NoToneMapping;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(TH().bg);       // matches the editor so plane edges never show
+const fxScene = new THREE.Scene();
+
+const camera = new THREE.PerspectiveCamera(S.fov, 9 / 16, 0.05, 60);
+
+const edTex = new THREE.CanvasTexture(edCanvas);
+edTex.colorSpace = THREE.SRGBColorSpace;
+edTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+edTex.minFilter = THREE.LinearMipmapLinearFilter;
+edTex.magFilter = THREE.LinearFilter;
+const plane = new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), new THREE.MeshBasicMaterial({ map: edTex, toneMapped: false }));
+scene.add(plane);
+
+const termTex = new THREE.CanvasTexture(termCanvas);
+termTex.colorSpace = THREE.SRGBColorSpace;
+termTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+termTex.minFilter = THREE.LinearMipmapLinearFilter;
+const TROWS_WH = PW * TROWS_H / TW;
+const termMesh = new THREE.Mesh(new THREE.PlaneGeometry(PW, TROWS_WH),
+  new THREE.MeshBasicMaterial({ map: termTex, transparent: true, depthWrite: false, toneMapped: false }));
+termMesh.position.set(0, (0.5 - (TROWS_TOP + TROWS_H / 2) / THt) * PH, 0.002);
+termMesh.renderOrder = 1;
+scene.add(termMesh);
+function updateTermSlide() { termMesh.visible = S.terminal; }   // terminal stays fixed on the editor
+
+function texToWorld(x, y, out) { return out.set((x / TW - 0.5) * PW, (0.5 - y / THt) * PH, 0); }
+
+// ---- keystroke sparks (additive point sprites, colored by the typed token) ----
+const NP = 700;
+const sp = {
+  pos: new Float32Array(NP * 3), col: new Float32Array(NP * 3), size: new Float32Array(NP), life: new Float32Array(NP),
+  vel: new Float32Array(NP * 3), age: new Float32Array(NP), max: new Float32Array(NP).fill(1), head: 0, alive: 0,
+};
+for (let i = 0; i < NP; i++) sp.age[i] = 9;
+const sparkGeo = new THREE.BufferGeometry();
+sparkGeo.setAttribute('position', new THREE.BufferAttribute(sp.pos, 3));
+sparkGeo.setAttribute('aColor', new THREE.BufferAttribute(sp.col, 3));
+sparkGeo.setAttribute('aSize', new THREE.BufferAttribute(sp.size, 1));
+sparkGeo.setAttribute('aLife', new THREE.BufferAttribute(sp.life, 1));
+const sparkMat = new THREE.ShaderMaterial({
+  uniforms: { uScale: { value: 1 } },
+  vertexShader: `
+    attribute vec3 aColor; attribute float aSize; attribute float aLife;
+    uniform float uScale; varying vec3 vColor; varying float vLife;
+    void main(){
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      gl_Position = projectionMatrix * mv;
+      gl_PointSize = aSize * aLife * uScale / max(0.2, -mv.z);
+      vColor = aColor; vLife = aLife;
+    }`,
+  fragmentShader: `
+    varying vec3 vColor; varying float vLife;
+    void main(){
+      float r = length(gl_PointCoord - 0.5);
+      float a = smoothstep(0.5, 0.0, r); a *= a;
+      float core = smoothstep(0.18, 0.0, r);
+      gl_FragColor = vec4((vColor * 1.8 + core * 1.2) * a * vLife, 1.0);
+    }`,
+  blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, transparent: true,
+});
+const sparks = new THREE.Points(sparkGeo, sparkMat);
+sparks.frustumCulled = false; sparks.renderOrder = 3;
+fxScene.add(sparks);
+
+function emitSparks(at, color, count) {
+  for (let k = 0; k < count; k++) {
+    const i = sp.head; sp.head = (sp.head + 1) % NP;
+    sp.pos[i * 3] = at.x + (Math.random() - 0.5) * 0.01;
+    sp.pos[i * 3 + 1] = at.y + (Math.random() - 0.5) * 0.03;
+    sp.pos[i * 3 + 2] = at.z + 0.01;
+    const ang = Math.random() * Math.PI * 2, spd = 0.25 + Math.random() * 0.55;
+    sp.vel[i * 3] = Math.cos(ang) * spd * 0.8;
+    sp.vel[i * 3 + 1] = Math.abs(Math.sin(ang)) * spd * 0.9 + 0.1;
+    sp.vel[i * 3 + 2] = 0.15 + Math.random() * 0.5;
+    sp.age[i] = 0; sp.max[i] = 0.45 + Math.random() * 0.7;
+    sp.size[i] = 16 + Math.random() * 26;
+    sp.col[i * 3] = color.r; sp.col[i * 3 + 1] = color.g; sp.col[i * 3 + 2] = color.b;
+  }
+}
+function updateSparks(dt) {
+  let alive = 0;
+  for (let i = 0; i < NP; i++) {
+    if (sp.age[i] >= sp.max[i]) { sp.life[i] = 0; continue; }
+    sp.age[i] += dt; alive++;
+    const drag = Math.exp(-dt * 2.4);
+    sp.vel[i * 3] *= drag; sp.vel[i * 3 + 1] = sp.vel[i * 3 + 1] * drag - 0.7 * dt; sp.vel[i * 3 + 2] *= drag;
+    sp.pos[i * 3] += sp.vel[i * 3] * dt; sp.pos[i * 3 + 1] += sp.vel[i * 3 + 1] * dt; sp.pos[i * 3 + 2] += sp.vel[i * 3 + 2] * dt;
+    const l = clamp(1 - sp.age[i] / sp.max[i], 0, 1); sp.life[i] = l * l;
+  }
+  if (alive || sp.alive) {
+    for (const n of ['position', 'aColor', 'aSize', 'aLife']) sparkGeo.attributes[n].needsUpdate = true;
+  }
+  sp.alive = alive;
+}
+
+// ---- bokeh dust: floating motes whose size/opacity follow the circle of confusion ----
+const ND = 240;
+const dustGeo = new THREE.BufferGeometry();
+{
+  const p = new Float32Array(ND * 3), seed = new Float32Array(ND);
+  const r = mulberry32(99);
+  for (let i = 0; i < ND; i++) {
+    p[i * 3] = (r() - 0.5) * PW * 1.3; p[i * 3 + 1] = (r() - 0.5) * PH * 1.5; p[i * 3 + 2] = 0.08 + r() * 2.0; seed[i] = r();
+  }
+  dustGeo.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  dustGeo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
+}
+const dustMat = new THREE.ShaderMaterial({
+  uniforms: { uTime: { value: 0 }, uFocus: { value: 3 }, uAperture: { value: 0.025 }, uScale: { value: 1 }, uTint: { value: new THREE.Color(TH().accent) } },
+  vertexShader: `
+    attribute float aSeed; uniform float uTime, uFocus, uAperture, uScale;
+    varying float vA; varying float vSeed;
+    void main(){
+      vec3 p = position;
+      p.x += sin(uTime * (0.07 + aSeed * 0.08) + aSeed * 40.0) * 0.12;
+      p.y += sin(uTime * (0.05 + aSeed * 0.06) + aSeed * 13.0) * 0.10 + mod(uTime * 0.012 * (0.3 + aSeed), 0.6) - 0.3;
+      vec4 mv = modelViewMatrix * vec4(p, 1.0);
+      gl_Position = projectionMatrix * mv;
+      float depth = -mv.z;
+      float coc = abs(depth - uFocus) * uAperture * 1500.0;
+      float s = (2.5 + coc) * uScale;
+      gl_PointSize = s;
+      vA = clamp(10.0 / ((2.5 + coc) * (2.5 + coc)), 0.035, 0.9) * smoothstep(0.1, 0.6, depth);
+      vSeed = aSeed;
+    }`,
+  fragmentShader: `
+    uniform vec3 uTint; varying float vA; varying float vSeed;
+    void main(){
+      float r = length(gl_PointCoord - 0.5);
+      float disc = smoothstep(0.5, 0.44, r);
+      float rim = 0.65 + 0.35 * smoothstep(0.28, 0.48, r);
+      vec3 warm = vec3(1.0, 0.72, 0.45);
+      vec3 col = mix(uTint, warm, step(0.72, vSeed));
+      gl_FragColor = vec4(col * disc * rim * vA * 0.55, 1.0);
+    }`,
+  blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, transparent: true,
+});
+const dust = new THREE.Points(dustGeo, dustMat);
+dust.frustumCulled = false; dust.renderOrder = 1;
+fxScene.add(dust);
+
+// ---- floating "now playing" glass card ----
+const cardCanvas = document.createElement('canvas'); cardCanvas.width = 1024; cardCanvas.height = 288;
+const cc = cardCanvas.getContext('2d');
+const cardTex = new THREE.CanvasTexture(cardCanvas); cardTex.colorSpace = THREE.SRGBColorSpace; cardTex.anisotropy = 4;
+const cardMat = new THREE.MeshBasicMaterial({ map: cardTex, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false });
+const card = new THREE.Mesh(new THREE.PlaneGeometry(1, 288 / 1024), cardMat);
+card.renderOrder = 2; card.frustumCulled = false; card.visible = false;
+fxScene.add(card);
+let cardArt = null, cardArtUrl = '', cardDrawnAt = 0, cardInit = false;
+function loadCardArt(url) {
+  cardArt = null; cardArtUrl = url || '';
+  if (!url) return;
+  const img = new Image();
+  img.crossOrigin = 'anonymous';                   // required — otherwise the canvas would be tainted
+  img.onload = () => { if (cardArtUrl === url) cardArt = img; };
+  img.onerror = () => { cardArt = null; };
+  img.src = url;
+}
+function ellipsize(c, text, max) {
+  if (c.measureText(text).width <= max) return text;
+  let s = text; while (s.length > 1 && c.measureText(s + '…').width > max) s = s.slice(0, -1);
+  return s + '…';
+}
+function drawSpotifyMark(c, x, y, r) {
+  c.save();
+  c.fillStyle = '#1ED760'; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
+  c.strokeStyle = '#000'; c.lineCap = 'round';
+  [[0.62, -0.30, 0.13], [0.48, -0.02, 0.11], [0.34, 0.25, 0.09]].forEach(([w, dy, lw]) => {
+    c.lineWidth = r * lw;
+    c.beginPath(); c.ellipse(x, y + dy * r + r * 0.95, w * r * 1.25, r * 0.95, 0, Math.PI * 1.26, Math.PI * 1.74); c.stroke();
+  });
+  c.restore();
+}
+function drawNoteMark(c, x, y, r, col) {
+  c.save();
+  const g = c.createLinearGradient(x - r, y - r, x + r, y + r); g.addColorStop(0, col); g.addColorStop(1, '#7c5cff');
+  c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#fff'; c.font = `700 ${Math.round(r * 1.25)}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText('♪', x - r * 0.05, y + r * 0.08);
+  c.restore();
+}
+function drawCard(progressSec, nowSec) {
+  const c = cc, W = 1024, H = 288, tr = S.track;
+  const sp = isSp(tr), accent = sp ? '#1ED760' : '#ff5c8a';
+  c.clearRect(0, 0, W, H);
+  if (!tr) return;
+  c.save();
+  c.filter = 'blur(0.9px)';                         // "slightly out of focus"
+  rrect(c, 6, 6, W - 12, H - 12, 46);
+  const g = c.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, 'rgba(22,26,36,0.93)'); g.addColorStop(1, 'rgba(10,12,18,0.90)');
+  c.fillStyle = g; c.fill();
+  c.lineWidth = 3; c.strokeStyle = 'rgba(255,255,255,0.11)'; c.stroke();
+  // art
+  c.save(); rrect(c, 32, 32, 224, 224, 26); c.clip();
+  if (cardArt) c.drawImage(cardArt, 32, 32, 224, 224);
+  else { const ag = c.createLinearGradient(32, 32, 256, 256); ag.addColorStop(0, '#7c5cff'); ag.addColorStop(1, '#22d3ee'); c.fillStyle = ag; c.fillRect(32, 32, 224, 224); c.fillStyle = 'rgba(0,0,0,.35)'; c.font = '700 110px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('♪', 144, 150); c.textAlign = 'left'; }
+  c.restore();
+  c.textBaseline = 'alphabetic';
+  // eq bars + label
+  for (let k = 0; k < 4; k++) {
+    const h = 8 + Math.abs(Math.sin(nowSec * (5 + k * 1.7) + k * 2.1)) * 22;
+    c.fillStyle = accent; rrect(c, 290 + k * 11, 70 - h, 7, h, 3); c.fill();
+  }
+  c.font = '700 24px "JetBrains Mono", monospace'; c.fillStyle = accent; c.fillText('NOW PLAYING', 344, 70);
+  if (sp) drawSpotifyMark(c, W - 64, 62, 26); else drawNoteMark(c, W - 64, 62, 26, accent);
+  c.font = '700 50px "JetBrains Mono", monospace'; c.fillStyle = '#ffffff';
+  c.fillText(ellipsize(c, tr.title, W - 330), 290, 136);
+  c.font = '400 36px "JetBrains Mono", monospace'; c.fillStyle = '#9aa3b2';
+  c.fillText(ellipsize(c, tr.artists, W - 330), 290, 184);
+  // progress
+  const dur = tr.duration_ms / 1000, p = clamp(progressSec / Math.max(1, dur), 0, 1);
+  const bx = 290, bw = W - 290 - 46, by = 214;
+  c.fillStyle = 'rgba(255,255,255,0.13)'; rrect(c, bx, by, bw, 8, 4); c.fill();
+  c.fillStyle = accent; rrect(c, bx, by, Math.max(8, bw * p), 8, 4); c.fill();
+  c.fillStyle = '#fff'; c.beginPath(); c.arc(bx + bw * p, by + 4, 9, 0, Math.PI * 2); c.fill();
+  c.font = '500 24px "JetBrains Mono", monospace'; c.fillStyle = '#7d8696';
+  c.fillText(fmtDur(progressSec * 1000), bx, 256);
+  c.textAlign = 'right'; c.fillText(fmtDur(tr.duration_ms), bx + bw, 256); c.textAlign = 'left';
+  c.restore();
+  cardTex.needsUpdate = true;
+}
+const _cv = new THREE.Vector3(), _cq = new THREE.Quaternion(), _tilt = new THREE.Quaternion().setFromEuler(new THREE.Euler(7 * DEG, -9 * DEG, 1.5 * DEG));
+function updateCard(dt, nowMs, focus, introE) {
+  const want = (S.card && S.track) ? introE : 0;
+  cardMat.opacity += (want - cardMat.opacity) * damp(5, dt);
+  card.visible = cardMat.opacity > 0.01;
+  if (!card.visible) { cardInit = false; return; }
+  if (nowMs - cardDrawnAt > 60) { drawCard(songProgressForCard(), nowMs / 1000); cardDrawnAt = nowMs; }
+  const d = clamp(focus * 0.86, 0.8, 8);
+  const halfH = d * Math.tan(camera.fov * DEG / 2), halfW = halfH * camera.aspect;
+  const w = halfW * 2 * 0.80;
+  _cv.set(0, halfH * 0.60 + Math.sin(nowMs / 1000 * 0.8) * halfH * 0.012, -d).applyMatrix4(camera.matrixWorld);
+  _cq.copy(camera.quaternion).multiply(_tilt);
+  if (!cardInit) { card.position.copy(_cv); card.quaternion.copy(_cq); cardInit = true; }
+  // light lag so it floats, but snap back if it ever drifts far (e.g. after a long frame)
+  if (card.position.distanceTo(_cv) > d * 0.35) card.position.copy(_cv); else card.position.lerp(_cv, damp(8, dt));
+  card.quaternion.slerp(_cq, damp(8, dt));
+  card.scale.setScalar(w);
+}
+
+/* =========================================================================
+   8. CAMERA RIG — eases toward the caret, spherical offset, roll, handheld
+      drift, keystroke punch, intro swing-in and outro pull-back.
+   ========================================================================= */
+const rig = { P: new THREE.Vector3(), target: new THREE.Vector3(), punch: 0, snapped: false, focus: 3, introE: 1 };
+const _off = new THREE.Vector3(), _fwd = new THREE.Vector3(), _tmp = new THREE.Vector3(), _rev = new THREE.Vector3();
+const PRESETS = {
+  cinematic: { distance: 3.0, fov: 40, yaw: -28, pitch: -14, roll: -4, framing: -0.2 },
+  hero:      { distance: 2.5, fov: 38, yaw: -20, pitch: -28, roll: -2, framing: -0.05 },
+  overhead:  { distance: 3.2, fov: 40, yaw: -12, pitch: 24, roll: 3, framing: -0.22 },
+  dutch:     { distance: 2.8, fov: 42, yaw: -36, pitch: -8, roll: -13, framing: -0.14 },
+  macro:     { distance: 1.75, fov: 32, yaw: -42, pitch: -12, roll: -5, framing: -0.04 },
+  flat:      { distance: 3.6, fov: 40, yaw: 0, pitch: 0, roll: 0, framing: -0.2 },
+};
+
+function updateCamera(dt, t, nowSec) {
+  // intro / outro envelopes
+  const introE = S.intro ? easeInOutCubic(clamp(t / sched.introDur, 0, 1)) : 1;
+  const outroStart = sched.end + 0.35, outroLen = Math.max(0.8, Math.min(3.2, S.endHold));
+  const outroE = S.outro ? easeInOutCubic(clamp((t - outroStart) / outroLen, 0, 1)) : 0;
+  rig.introE = introE;
+
+  // desired look-at point: caret (plus framing), blended toward a wide reveal at the end
+  _tmp.copy(rig.P); _tmp.y += S.framing;
+  if (outroE > 0) {
+    texToWorld(TEXT_X + 21 * charW, anchorTop() - LINE_H * 3.5, _rev); _rev.y += S.framing;
+    _tmp.lerp(_rev, outroE);
+  }
+  if (!rig.snapped) { rig.target.copy(_tmp); rig.snapped = true; }
+  const k = 12 * Math.pow(0.08, S.follow / 100);
+  rig.target.x += (_tmp.x - rig.target.x) * damp(k, dt);
+  rig.target.y += (_tmp.y - rig.target.y) * damp(k * 1.6, dt);
+  rig.target.z += (_tmp.z - rig.target.z) * damp(k, dt);
+
+  let yaw = S.yaw * DEG, pitch = S.pitch * DEG, roll = S.roll * DEG, dist = S.distance;
+  if (S.drift) {
+    const a = S.driftAmount;
+    yaw += (Math.sin(nowSec * 0.31) * 1.1 + Math.sin(nowSec * 0.83 + 1.3) * 0.45) * a * DEG;
+    pitch += (Math.sin(nowSec * 0.23 + 0.5) * 0.6) * a * DEG;
+    roll += (Math.sin(nowSec * 0.27 + 2.0) * 0.35) * a * DEG;
+    dist *= 1 + (Math.sin(nowSec * 0.19) * 0.022 + Math.sin(nowSec * 0.53 + 0.7) * 0.008) * a;
+  }
+  const ie = 1 - introE;                       // intro: swing in from wide & from the other side
+  yaw += ie * 34 * DEG; pitch -= ie * 8 * DEG; roll += ie * 7 * DEG; dist *= 1 + ie * 1.25;
+  yaw = lerp(yaw, yaw * 0.45, outroE); pitch = lerp(pitch, pitch * 0.6, outroE); dist *= 1 + outroE * 0.8;
+  if (S.punch) { dist *= 1 - rig.punch * 0.02; roll += rig.punch * 0.35 * DEG; }
+  rig.punch *= Math.exp(-dt * 11);
+
+  _off.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(dist);
+  camera.position.copy(rig.target).add(_off);
+  camera.up.set(0, 1, 0);
+  camera.lookAt(rig.target);
+  camera.rotateZ(roll);
+  if (camera.fov !== S.fov) { camera.fov = S.fov; camera.updateProjectionMatrix(); }
+  camera.updateMatrixWorld();
+
+  // depth of field: focus = view-axis distance from camera to the caret
+  camera.getWorldDirection(_fwd);
+  const fCaret = _off.copy(rig.P).sub(camera.position).dot(_fwd);
+  const fWide = _off.copy(rig.target).sub(camera.position).dot(_fwd);
+  rig.focus = lerp(fCaret, fWide, outroE);
+  const ap = (S.blur / 100) * 0.05 * (1 - 0.55 * outroE);
+  bokeh.uniforms.focus.value = rig.focus;
+  bokeh.uniforms.aperture.value = ap;
+  bokeh.uniforms.maxblur.value = S.blur > 0 ? 0.015 : 0;
+  dustMat.uniforms.uFocus.value = rig.focus;
+  dustMat.uniforms.uAperture.value = Math.max(ap, 0.006);
+}
+
+/* =========================================================================
+   9. POST-PROCESSING — Render → Bokeh DOF → fx (sparks/dust/card) → Bloom →
+      vignette + grain + chromatic aberration → Output (sRGB)
+   ========================================================================= */
+const composer = new EffectComposer(renderer);
+composer.setPixelRatio(1);
+const renderPass = new RenderPass(scene, camera);
+const bokeh = new BokehPass(scene, camera, { focus: 3, aperture: 0.025, maxblur: 0.015 });
+const fxPass = new RenderPass(fxScene, camera); fxPass.clear = false;
+const bloom = new UnrealBloomPass(new THREE.Vector2(720, 1280), S.glow, 0.55, 0.06);
+const finalPass = new ShaderPass({
+  uniforms: {
+    tDiffuse: { value: null }, uTime: { value: 0 }, uGrain: { value: S.grain }, uVignette: { value: S.vignette },
+    uAberration: { value: S.aberration }, uRes: { value: new THREE.Vector2(720, 1280) },
+  },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `
+    uniform sampler2D tDiffuse; uniform float uTime, uGrain, uVignette, uAberration; uniform vec2 uRes;
+    varying vec2 vUv;
+    float hash(vec2 p){ p = fract(p * vec2(443.897, 441.423)); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x); }
+    void main(){
+      vec2 c = vUv - 0.5;
+      float r2 = dot(c, c);
+      vec2 off = c * r2 * uAberration * 0.028;
+      vec3 col;
+      col.r = texture2D(tDiffuse, vUv + off).r;
+      col.g = texture2D(tDiffuse, vUv).g;
+      col.b = texture2D(tDiffuse, vUv - off).b;
+      float vig = smoothstep(0.92, 0.18, length(c * vec2(1.05, 0.92)));
+      col *= mix(1.0, vig, uVignette);
+      float g = hash(vUv * uRes + fract(uTime * 7.31) * 113.0) - 0.5;
+      col += g * uGrain * 0.022 * (0.25 + col);
+      gl_FragColor = vec4(max(col, 0.0), 1.0);
+    }`,
+});
+composer.addPass(renderPass);
+composer.addPass(bokeh);
+composer.addPass(fxPass);
+composer.addPass(bloom);
+composer.addPass(finalPass);
+composer.addPass(new OutputPass());
+
+const outSize = () => S.resolution === '1080' ? [1080, 1920] : [720, 1280];
+function applyResolution(ss = 1) {
+  const [w0, h0] = outSize(), w = Math.round(w0 * ss / 2) * 2, h = Math.round(h0 * ss / 2) * 2;   // ss > 1 = supersampled export
+  renderer.setSize(w, h, false);
+  composer.setSize(w, h);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+  bokeh.uniforms.aspect.value = w / h;
+  finalPass.uniforms.uRes.value.set(w, h);
+  sparkMat.uniforms.uScale.value = h / 1280 * 3.2;
+  dustMat.uniforms.uScale.value = h / 1280;
+}
+function applyLook() {
+  bloom.strength = S.glow;
+  finalPass.uniforms.uGrain.value = S.grain;
+  finalPass.uniforms.uVignette.value = S.vignette;
+  finalPass.uniforms.uAberration.value = S.aberration;
+  scene.background.set(TH().bg);
+  dustMat.uniforms.uTint.value.set(TH().accent);
+  buildSparkPalette();
+}
+let sparkPalette = {};
+function buildSparkPalette() { const th = TH(); sparkPalette = {}; for (const t of TYPES) sparkPalette[t] = new THREE.Color(th[t] || th.punct); }
+
+/* =========================================================================
+   10. AUDIO — synthesized mechanical key sounds + optional soundtrack file.
+       Everything goes through one graph so it can be mixed into recordings.
+   ========================================================================= */
+let actx = null, master, keyBus, musicBus, noiseBuf, audioBuffer = null, audioFileName = '', musicSrc = null;
+function ensureAudio() {
+  if (!actx) {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+    actx = new AC();
+    master = actx.createGain(); master.connect(actx.destination);
+    keyBus = actx.createGain(); keyBus.connect(master);
+    musicBus = actx.createGain(); musicBus.gain.value = 0.8; musicBus.connect(master);   // headroom for key sounds
+    getNoise();
+    // gentle limiter so music + key sounds never clip
+    const lim = actx.createDynamicsCompressor();
+    lim.threshold.value = -2; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.12;
+    master.disconnect(); master.connect(lim).connect(actx.destination);
+  }
+  if (actx.state === 'suspended') actx.resume();
+  return actx;
+}
+function getNoise() {
+  if (!noiseBuf) {
+    noiseBuf = new AudioBuffer({ length: 48000, numberOfChannels: 1, sampleRate: 48000 });   // context-independent
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  return noiseBuf;
+}
+let lastKeySoundAt = 0;
+function keySound(kind) {
+  if (exp.active || !S.keySounds || !actx || actx.state !== 'running') return;
+  const now = performance.now(); if (now - lastKeySoundAt < 28) return; lastKeySoundAt = now;
+  synthKey(actx, keyBus, actx.currentTime + 0.002, kind, S.keyVolume);
+}
+// one mechanical key press: contact click + body "thock" + release tick (works in any AudioContext)
+function synthKey(actx, keyBus, t, kind, vol) {
+  const noiseBuf = getNoise(), r = Math.random();
+  vol = Math.max(0.0001, vol);                    // exponential ramps can't reach 0
+  const big = kind !== 'key';
+  // contact click: filtered noise burst
+  const n = actx.createBufferSource(); n.buffer = noiseBuf;
+  const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.9;
+  bp.frequency.value = kind === 'enter' ? 1300 : kind === 'space' ? 1000 : 2400 + r * 1900;
+  const g = actx.createGain();
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5 * vol, t + 0.002);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + (big ? 0.07 : 0.04));
+  n.connect(bp).connect(g).connect(keyBus); n.start(t, Math.random() * 0.8, 0.1);
+  // body "thock"
+  const o = actx.createOscillator(); o.type = 'triangle';
+  const f0 = kind === 'enter' ? 130 : kind === 'space' ? 150 : 220 + r * 80;
+  o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * 0.5, t + 0.07);
+  const g2 = actx.createGain();
+  g2.gain.setValueAtTime(0.0001, t); g2.gain.exponentialRampToValueAtTime((big ? 0.42 : 0.2) * vol, t + 0.004);
+  g2.gain.exponentialRampToValueAtTime(0.0001, t + (big ? 0.14 : 0.08));
+  o.connect(g2).connect(keyBus); o.start(t); o.stop(t + 0.18);
+  // key release tick
+  const n2 = actx.createBufferSource(); n2.buffer = noiseBuf;
+  const hp = actx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3500;
+  const g3 = actx.createGain(); const t2 = t + 0.055 + r * 0.03;
+  g3.gain.setValueAtTime(0.0001, t2); g3.gain.exponentialRampToValueAtTime(0.13 * vol, t2 + 0.002); g3.gain.exponentialRampToValueAtTime(0.0001, t2 + 0.025);
+  n2.connect(hp).connect(g3).connect(keyBus); n2.start(t2, Math.random() * 0.8, 0.05);
+}
+function startMusic(offset) {
+  stopMusic();
+  if (!audioBuffer || !actx || offset >= audioBuffer.duration) return;
+  musicSrc = actx.createBufferSource(); musicSrc.buffer = audioBuffer; musicSrc.connect(musicBus);
+  musicSrc.start(0, Math.max(0, offset));
+}
+function stopMusic() { if (musicSrc) { try { musicSrc.stop(); } catch { } musicSrc.disconnect(); musicSrc = null; } }
+
+/* =========================================================================
+   11. PLAYBACK CLOCK & MAIN LOOP
+       Sources: 'wall' (performance.now), 'audio' (AudioContext time — tight
+       A/V sync when a soundtrack is loaded) or 'spotify' (interpolated
+       progress_ms from the Web API).
+   ========================================================================= */
+const clock = {
+  source: 'wall', running: false, base: 0, startPerf: 0, startAudio: 0,
+  virtual: null,                 // set by the offline exporter: exact frame time
+  time() {
+    if (this.virtual != null) return this.virtual;
+    if (this.source === 'spotify') return this.running ? spSync.songMs() / 1000 : this.base;
+    if (!this.running) return this.base;
+    if (this.source === 'audio' && actx) return this.base + (actx.currentTime - this.startAudio);
+    return this.base + (performance.now() - this.startPerf) / 1000;
+  },
+  start(from = 0, source = null) {
+    this.base = from; this.running = true; this.startPerf = performance.now();
+    if (exp.active) { this.source = 'wall'; stopMusic(); return; }   // export mixes audio offline
+    if (source === 'spotify') { this.source = 'spotify'; stopMusic(); return; }
+    if (audioBuffer && actx && actx.state === 'running') { this.source = 'audio'; this.startAudio = actx.currentTime; startMusic(from); }
+    else {
+      this.source = 'wall'; stopMusic();
+      // context still waking up (Safari, or first gesture) → hop onto the audio clock once it runs
+      if (audioBuffer && actx && actx.state === 'suspended') actx.resume().then(() => {
+        if (!this.running || this.source !== 'wall' || !audioBuffer) return;
+        const t = this.time(); this.source = 'audio'; this.base = t; this.startAudio = actx.currentTime; startMusic(t);
+      }).catch(() => { });
+    }
+  },
+  pause() { this.base = this.time(); this.running = false; stopMusic(); },
+};
+
+let fontsReady = false, dirty = true, typedCount = 0, lastKeyReal = 0, lastNow = performance.now();
+const AC_RE = /(?:[A-Za-z_]\w*|[)\]])\.([A-Za-z_]\w*)?$/;
+const sparkQueue = [];
+
+function restart(source = null) {
+  if (exp.active && !exp.own) return;            // settings can't restart the timeline mid-export
+  sched = buildSchedule();
+  typedCount = 0; view.typed = 0; view.line = 0; view.col = 0; view.popupA = 0;
+  view.scroll = scrollTargetFor(0);
+  rig.snapped = false; rig.punch = 0; cardInit = false;
+  clock.start(0, source);
+  dirty = true;
+  updateTransport();
+  renderMarkers();
+}
+
+function onKeystrokes(from, to) {
+  const lo = Math.max(from, to - 4);
+  for (let k = lo; k < to; k++) {
+    const ch = DOC.src[k];
+    if (ch === '\n') { rig.punch = Math.min(1.6, rig.punch + 1.0); continue; }
+    if (ch === ' ') continue;
+    rig.punch = Math.min(1.6, rig.punch + 0.25);
+    if (S.sparks) {
+      const li = lineOf(k), ty = TYPES[DOC.lines[li].types[k - DOC.lineStarts[li]]];
+      sparkQueue.push([sparkPalette[ty] || sparkPalette.punct, /[;{}()]/.test(ch) ? 9 : 4]);
+    }
+  }
+  const lastCh = DOC.src[to - 1];
+  keySound(lastCh === '\n' ? 'enter' : lastCh === ' ' ? 'space' : 'key');
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (exp.active) return;                        // the exporter drives step() itself
+  const dt = clamp((now - lastNow) / 1000, 0.0001, 0.05); lastNow = now;
+  step(now, dt);
+}
+// advance + render one frame at time `now` (ms) — used live and by the offline exporter
+function step(now, dt) {
+  if (!fontsReady) return;
+  const t = clock.time();
+  view.t = t;
+
+  // ---- typing state ----
+  const n = countTyped(sched.times, t);
+  if (n !== typedCount) {
+    if (n > typedCount) onKeystrokes(typedCount, n);
+    typedCount = n; view.typed = n; dirty = true; lastKeyReal = now;
+  }
+  const { line, col } = caretFor(n);
+  if (line !== view.line || col !== view.col) { view.line = line; view.col = col; dirty = true; }
+  view.finished = n >= DOC.length && t >= sched.end;
+
+  // ---- smooth scroll to keep the current line at the anchor ----
+  if (seekSnap) { view.scroll = scrollTargetFor(line); rig.snapped = false; seekSnap = false; }
+  const target = scrollTargetFor(line), ds = target - view.scroll;
+  if (Math.abs(ds) > 0.3) { view.scroll += ds * damp(9, dt); dirty = true; }
+  else if (ds !== 0) { view.scroll = target; dirty = true; }
+
+  // ---- caret: solid while typing, blinks (530ms) when idle ----
+  const idle = now - lastKeyReal;
+  const caretOn = idle < 530 || Math.floor(idle / 530) % 2 === 0;
+  if (caretOn !== view.caretOn) { view.caretOn = caretOn; dirty = true; }
+
+  // ---- autocomplete popup ----
+  const L = DOC.lines[line];
+  let want = 0;
+  if (S.autocomplete && L && !view.finished && col > 0) {
+    const m = AC_RE.exec(L.text.slice(0, col));
+    if (m) {
+      const dot = m.index + m[0].lastIndexOf('.');
+      if (L.types[dot] === TYPE_IDX.punct) { want = 1; view.acCol = dot + 1; }
+    }
+  }
+  const da = want - view.popupA;
+  if (seekPopup) { view.popupA = want; seekPopup = false; dirty = true; }
+  else if (Math.abs(da) > 0.003) { view.popupA += da * damp(want ? 18 : 12, dt); dirty = true; }
+  else if (da !== 0) { view.popupA = want; dirty = true; }
+
+  // ---- current lyric (terminal + lyrics list highlight) ----
+  if (lyr.lines.length) {
+    const ms = lyricsAligned() ? songNowMs() - S.syncOffset : -1;
+    let li = ms < 0 ? -1 : lyricIndexAt(ms);
+    if (li >= 0 && li === lyr.lines.length - 1 && ms - lyr.lines[li].ms > 6000) li = -1;
+    if (li !== lyr.cur) { lyr.cur = li; termDirty = true; highlightLyric(); }
+  }
+
+  // ---- terminal now-playing line ticks with the song ----
+  if (S.track && S.termNowPlaying && S.terminal) {
+    const ms = Math.max(0, songNowMs());
+    const key = Math.floor(ms / 1000) + ':' + Math.round(clamp(ms / Math.max(1, S.track.duration_ms), 0, 1) * NP_CELLS);
+    if (key !== npKey) { npKey = key; termDirty = true; }
+  }
+
+  // hot keystroke glow needs a few frames to cool down
+  if (S.hotGlow && n > 0 && t - sched.times[n - 1] < 0.34) dirty = true;
+
+  if ((dirty || termDirty) && S.terminal) { drawTermRows(); termTex.needsUpdate = true; }
+  termDirty = false;
+  if (dirty) { drawEditor(); edTex.needsUpdate = true; dirty = false; }
+
+  // ---- caret → world point ----
+  texToWorld(colX(view.line, view.col), lineTop(view.line) + LINE_H / 2, rig.P);
+  while (sparkQueue.length) { const [c, cnt] = sparkQueue.shift(); emitSparks(rig.P, c, cnt); }
+
+  updateCamera(dt, t, now / 1000);
+  updateTermSlide();
+  updateSparks(dt);
+  dust.visible = S.dust;
+  dustMat.uniforms.uTime.value = now / 1000;
+  updateCard(dt, now, rig.focus, rig.introE);
+  finalPass.uniforms.uTime.value = now / 1000;
+
+  composer.render(dt);
+
+  if (snapCb) { const cb = snapCb; snapCb = null; cb(canvas.toDataURL('image/png')); }
+  if (rec.active && t >= sched.end + S.endHold) stopRecording();
+  else if (clock.running && !exp.active && !rec.active && !tap.active && t >= totalDuration()) {
+    clock.pause(); clock.base = totalDuration();
+    if (spSync.preview) spApi('/me/player/pause', { method: 'PUT' }).catch(() => { });
+    updateTransport(); hudAt = 0;
+  }
+  if (now - hudAt > 40) { hudAt = now; updateHud(Math.min(t, totalDuration())); }
+}
+let hudAt = 0, shotRequested = false, snapCb = null, seekSnap = false, seekPopup = false;
+
+// tiny scripting hook (handy for automation / debugging from the console)
+window.glyphcut = {
+  settings: S,
+  seek(t) { spSync.stopPreview(false); clock.pause(); clock.base = t; seekSnap = true; seekPopup = true; updateTransport(); },
+  timeAfter(text) { const i = DOC.src.indexOf(text); return i < 0 ? null : sched.times[i + text.length - 1] + 0.001; },
+  snap() { return new Promise(r => { snapCb = r; }); },
+  get duration() { return totalDuration(); },
+};
+
+function totalDuration() { return sched.end + S.endHold; }
+const fpsOut = () => (+S.fps === 30 ? 30 : 60);
+// SMPTE-style timecode HH:MM:SS:FF at the export frame rate
+function tcode(sec) {
+  const f = fpsOut(), fr = Math.floor(Math.max(0, sec) * f + 1e-6);
+  const ff = fr % f, ss = Math.floor(fr / f) % 60, mm = Math.floor(fr / f / 60) % 60, hh = Math.floor(fr / f / 3600);
+  return [hh, mm, ss, ff].map(v => String(v).padStart(2, '0')).join(':');
+}
+function updateHud(t) {
+  const total = totalDuration(), p = clamp(t / Math.max(0.01, total), 0, 1) * 100;
+  $('#scrubFill').style.width = `${p}%`;
+  $('#tlHead').style.left = `${p}%`;
+  $('#timeReadout').textContent = tcode(Math.min(t, total));
+  $('#durReadout').textContent = tcode(total);
+  $('#chipSync').classList.toggle('on', clock.source === 'spotify' && clock.running);
+  if (rec.active) {
+    $('#recTime').textContent = fmtDur((performance.now() - rec.startedAt));
+    $('#recProgress').style.width = `${clamp(t / total, 0, 1) * 100}%`;
+  }
+  if (tap.active) {
+    $('#tapClock').textContent = fmtClock(tapNowMs() / 1000);
+  }
+}
+const ICON_PLAY = '<svg viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z"/></svg>';
+const ICON_PAUSE = '<svg viewBox="0 0 16 16"><path d="M3 2h4v12H3zM9 2h4v12H9z"/></svg>';
+function updateTransport() { $('#btnPause').innerHTML = clock.running ? ICON_PAUSE : ICON_PLAY; }
+
+// ---- seeking (timeline, keys) ----
+function seekTo(t, keepPlaying) {
+  if (exp.active || tap.active) return;
+  t = clamp(t, 0, totalDuration());
+  spSync.stopPreview(false);
+  const play = keepPlaying ?? clock.running;
+  clock.virtual = null;
+  if (play) { ensureAudio(); clock.start(t); } else { clock.pause(); clock.base = t; }
+  seekSnap = true; seekPopup = true;
+  updateTransport(); updateHud(t);
+}
+// tick marks: orange = a code line starts, bone = a lyric is sung
+function renderMarkers() {
+  const box = $('#tlMarks'); if (!box) return;
+  const total = Math.max(0.01, totalDuration());
+  let html = '';
+  DOC.lines.forEach((l, li) => {
+    if (l.blank) return;
+    const i = DOC.lineStarts[li] + l.indent;
+    if (i < sched.times.length) html += `<b style="left:${(sched.times[i] / total * 100).toFixed(3)}%"></b>`;
+  });
+  if (lyr.lines.length && lyricsAligned()) {
+    const base = songBaseMs();
+    for (const l of lyr.lines) {
+      const t = (l.ms + S.syncOffset - base) / 1000;
+      if (t >= 0 && t <= total) html += `<u style="left:${(t / total * 100).toFixed(3)}%"></u>`;
+    }
+  }
+  box.innerHTML = html;
+  $('#timeline').style.setProperty('--tick', `${100 / Math.max(1, total / (total > 90 ? 5 : 1))}%`);   // a tick per second (5s on long cuts)
+}
+
+// ---- header status line ----
+function updateStatus() {
+  const [w, h] = outSize();
+  $('#stFormat').innerHTML = `<i></i>${w} × ${h} · ${fpsOut()}p`;
+  $('#stFormat').classList.add('on');
+  $('#vfFormat').textContent = `${w} × ${h} · ${fpsOut()}P`;
+  const a = $('#stAudio'), l = $('#stLyrics');
+  a.innerHTML = `<i></i>${!audioBuffer ? 'no audio' : soundKind === 'preview' ? '30s preview audio' : 'audio file'}`;
+  a.classList.toggle('on', !!audioBuffer);
+  const synced = lyr.lines.length > 0 && lyricsAligned();
+  l.innerHTML = `<i></i>${!lyr.lines.length ? 'no lyrics' : !synced ? 'lyrics · not synced yet' : S.lyricsCode ? 'typing the lyrics' : 'lyrics synced'}`;
+  l.classList.toggle('on', synced);
+}
+
+// ---- live preview renders at screen size (crisp + light); exports render at full size ----
+function liveScale() {
+  const st = $('#stage'), [w0] = outSize();
+  const px = (st?.clientWidth || 420) * Math.min(2, window.devicePixelRatio || 1);
+  return clamp(px / w0, 0.4, 1);
+}
+function baseName() {
+  const n = S.track ? S.track.title : String(S.fileName || 'glyphcut').replace(/\.[^.]+$/, '');
+  return `${snake(n)}-glyphcut`;
+}
+function songProgressForCard() { return Math.max(0, songNowMs() / 1000); }
+
+function downloadCover() {
+  if (exp.active || !fontsReady) return;
+  try {
+    const [w, h] = outSize(), ss = Math.min(2, (renderer.capabilities.maxTextureSize || 4096) / h);
+    const keep = clock.virtual;
+    clock.virtual = clock.time();                 // freeze this moment
+    applyResolution(ss);
+    step(performance.now(), 1e-4);
+    const out = document.createElement('canvas'); out.width = w; out.height = h;
+    const oc = out.getContext('2d', { alpha: false }); oc.imageSmoothingQuality = 'high';
+    oc.drawImage(canvas, 0, 0, w, h);
+    clock.virtual = keep;
+    applyResolution(liveScale());
+    out.toBlob(b => {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `${baseName()}-cover.png`; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      toast(`Cover still saved · ${w}×${h} PNG`, 'good');
+    }, 'image/png');
+  } catch (e) { toast('Could not capture the frame: ' + e.message, 'bad'); }
+}
+
+/* =========================================================================
+   12. RECORDER — canvas.captureStream(60) + MediaRecorder, with soundtrack
+       and key sounds mixed in through a MediaStreamDestination.
+   ========================================================================= */
+const rec = { active: false, recorder: null, chunks: [], dest: null, mime: '', startedAt: 0, url: '' };
+function pickMime(hasAudio) {
+  const list = [
+    ...(hasAudio ? ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4;codecs=avc1,opus'] : []),
+    'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm',
+  ];
+  if (!window.MediaRecorder) return null;
+  return list.find(m => { try { return MediaRecorder.isTypeSupported(m); } catch { return false; } }) || '';
+}
+function startRecording() {
+  if (rec.active) { stopRecording(); return; }
+  if (!window.MediaRecorder || !canvas.captureStream) { toast('This browser cannot record a canvas (MediaRecorder missing).', 'bad'); return; }
+  if (tap.active) finishTapping(true);
+  ensureAudio();
+  spSync.stopPreview(false);
+  applyResolution();
+  const stream = canvas.captureStream(60);
+  const tracks = [...stream.getVideoTracks()];
+  const wantKeys = S.keySounds && S.recordKeySounds;
+  if (actx && (audioBuffer || wantKeys)) {
+    rec.dest = actx.createMediaStreamDestination();
+    if (audioBuffer) musicBus.connect(rec.dest);
+    if (wantKeys) keyBus.connect(rec.dest);
+    tracks.push(...rec.dest.stream.getAudioTracks());
+  }
+  const hasAudio = tracks.length > 1;
+  rec.mime = pickMime(hasAudio);
+  const bps = S.resolution === '1080' ? 16_000_000 : 9_000_000;
+  try {
+    rec.recorder = new MediaRecorder(new MediaStream(tracks), rec.mime ? { mimeType: rec.mime, videoBitsPerSecond: bps } : { videoBitsPerSecond: bps });
+  } catch (e) {
+    try { rec.recorder = new MediaRecorder(new MediaStream(tracks)); rec.mime = rec.recorder.mimeType; }
+    catch (e2) { toast('MediaRecorder failed: ' + e2.message, 'bad'); cleanupRecDest(); return; }
+  }
+  rec.chunks = [];
+  rec.recorder.ondataavailable = e => { if (e.data && e.data.size) rec.chunks.push(e.data); };
+  rec.recorder.onstop = finalizeRecording;
+  restart();
+  rec.recorder.start(250);
+  rec.active = true; rec.startedAt = performance.now();
+  $('#chipRec').classList.add('on');
+  const b = $('#btnRecord'); b.textContent = '■ Stop recording'; b.classList.add('live');
+  $('#recInfo').textContent = `Recording ${S.resolution === '1080' ? '1080×1920' : '720×1280'} · ${(rec.recorder.mimeType || rec.mime || 'default').split(';')[0]} · ${totalDuration().toFixed(1)}s`;
+}
+function stopRecording() {
+  if (!rec.active) return;
+  rec.active = false;
+  try { rec.recorder.stop(); } catch { finalizeRecording(); }
+}
+function cleanupRecDest() {
+  if (rec.dest) { try { musicBus.disconnect(rec.dest); } catch { } try { keyBus.disconnect(rec.dest); } catch { } rec.dest = null; }
+}
+function finalizeRecording() {
+  cleanupRecDest();
+  applyResolution(liveScale());
+  $('#chipRec').classList.remove('on');
+  const b = $('#btnRecord'); b.textContent = '● Export video'; b.classList.remove('live');
+  $('#recProgress').style.width = '100%';
+  const type = (rec.recorder?.mimeType || rec.mime || 'video/webm').split(';')[0];
+  const blob = new Blob(rec.chunks, { type });
+  if (!blob.size) { toast('Recording came out empty — try WebM or another browser.', 'bad'); return; }
+  showResult(blob, type, `Done · ${type}`);
+}
+function showResult(blob, type, info) {
+  if (rec.url) URL.revokeObjectURL(rec.url);
+  rec.url = URL.createObjectURL(blob);
+  const ext = type.includes('mp4') ? 'mp4' : 'webm';
+  $('#resultVideo').src = rec.url;
+  const name = `${baseName()}.${ext}`, mb = (blob.size / 1048576).toFixed(1);
+  const dl = $('#downloadLink'); dl.href = rec.url; dl.download = name; dl.textContent = `Download · ${mb} MB`;
+  const [w, h] = outSize();
+  $('#resultSpec').innerHTML = `<span>file</span><b>${esc(name)}</b><span>video</span><b>${ext === 'mp4' ? 'H.264' : 'WebM'} · ${w}×${h}${info.includes('fps') ? ' · ' + fpsOut() + ' fps' : ''}</b><span>audio</span><b>${/AAC|Opus/.test(info) ? info.match(/AAC|Opus/)[0] : (info.includes('audio') ? 'yes' : 'none')}</b><span>length</span><b>${totalDuration().toFixed(1)} s</b><span>size</span><b>${mb} MB</b>`;
+  $('#result').hidden = false;
+  $('#recInfo').textContent = `${info} · ${mb} MB`;
+  toast(`Rendered ${name}`, 'good');
+}
+/* =========================================================================
+   12b. OFFLINE EXPORT — frame-perfect. Each frame is rendered at its exact
+        time (optionally supersampled, then downscaled), encoded to H.264 with
+        WebCodecs and muxed into MP4 with the soundtrack + key sounds mixed
+        offline. No dropped frames, no timing jitter, no screen-capture blur.
+   ========================================================================= */
+const exp = { active: false, abort: false, own: false };
+const canExportOffline = () => 'VideoEncoder' in window && 'VideoFrame' in window;
+let muxerLib = null;
+const loadMuxer = () => (muxerLib ||= import('https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.mjs'));
+const yieldNow = () => new Promise(r => { const ch = new MessageChannel(); ch.port1.onmessage = () => r(); ch.port2.postMessage(0); });   // not throttled in background tabs
+
+async function pickVideoConfig(w, h, fps) {
+  const bitrate = Math.round((w >= 1080 ? 26e6 : 14e6) * (fps >= 50 ? 1 : 0.65));
+  for (const codec of ['avc1.640033', 'avc1.64002a', 'avc1.4d0033', 'avc1.42e033']) {
+    for (const hardwareAcceleration of ['prefer-hardware', 'no-preference']) {
+      const cfg = { codec, width: w, height: h, bitrate, framerate: fps, bitrateMode: 'variable', latencyMode: 'quality', hardwareAcceleration, avc: { format: 'avc' } };
+      try { if ((await VideoEncoder.isConfigSupported(cfg)).supported) return cfg; } catch { /* try the next one */ }
+    }
+  }
+  return null;
+}
+async function pickAudioConfig() {
+  if (!('AudioEncoder' in window)) return null;
+  for (const [codec, mux] of [['mp4a.40.2', 'aac'], ['opus', 'opus']]) {
+    const cfg = { codec, sampleRate: 48000, numberOfChannels: 2, bitrate: 192000 };
+    try { if ((await AudioEncoder.isConfigSupported(cfg)).supported) return { cfg, mux }; } catch { /* next */ }
+  }
+  return null;
+}
+// soundtrack + every keystroke, rendered faster than real time
+async function renderSoundtrack(dur) {
+  const keys = S.keySounds && S.recordKeySounds;
+  if (!audioBuffer && !keys) return null;
+  const sr = 48000, oc = new OfflineAudioContext(2, Math.max(1, Math.ceil(dur * sr)), sr);
+  const lim = oc.createDynamicsCompressor();
+  lim.threshold.value = -2; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.12;
+  lim.connect(oc.destination);
+  if (audioBuffer) {
+    const src = oc.createBufferSource(), g = oc.createGain();
+    src.buffer = audioBuffer; g.gain.value = 0.8;
+    if (audioBuffer.duration > dur) {                 // video ends before the music → smooth fade instead of a hard cut
+      g.gain.setValueAtTime(0.8, Math.max(0, dur - 1.2)); g.gain.linearRampToValueAtTime(0.0001, dur);
+    }
+    src.connect(g).connect(lim); src.start(0);
+  }
+  if (keys) {
+    // a few pre-rendered variations per key type, summed straight into one track (thousands of live
+    // synth nodes in one offline graph would take ~a minute to render; this takes well under a second)
+    const variants = {};
+    for (const [kind, n] of [['key', 8], ['space', 3], ['enter', 3]]) {
+      variants[kind] = [];
+      for (let k = 0; k < n; k++) {
+        const vc = new OfflineAudioContext(1, Math.ceil(0.22 * sr), sr);
+        synthKey(vc, vc.destination, 0.002, kind, 1);
+        variants[kind].push((await vc.startRendering()).getChannelData(0));
+      }
+    }
+    const len = Math.max(1, Math.ceil(dur * sr)), track = new Float32Array(len), vol = S.keyVolume, rnd = mulberry32(99);
+    let last = -1;
+    for (let i = 0; i < DOC.src.length; i++) {
+      const t = sched.times[i];
+      if (t - last < 0.028 || t >= dur) continue;
+      const ch = DOC.src[i], list = variants[ch === '\n' ? 'enter' : ch === ' ' ? 'space' : 'key'];
+      const v = list[Math.floor(rnd() * list.length)], off = Math.round(t * sr);
+      for (let j = 0, n = Math.min(v.length, len - off); j < n; j++) track[off + j] += v[j] * vol;
+      last = t;
+    }
+    const kb = new AudioBuffer({ length: len, numberOfChannels: 1, sampleRate: sr });
+    kb.copyToChannel(track, 0);
+    const ks = oc.createBufferSource(); ks.buffer = kb; ks.connect(lim); ks.start(0);
+  }
+  return oc.startRendering();
+}
+async function encodeAudio(buf, acfg) {
+  const chunks = []; let err = null;
+  const enc = new AudioEncoder({ output: (c, m) => chunks.push([c, m]), error: e => { err = e; } });
+  enc.configure(acfg.cfg);
+  const sr = buf.sampleRate, N = buf.length, L = buf.getChannelData(0), R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L;
+  for (let i = 0; i < N; i += 4800) {
+    const n = Math.min(4800, N - i), data = new Float32Array(n * 2);
+    data.set(L.subarray(i, i + n), 0); data.set(R.subarray(i, i + n), n);
+    const ad = new AudioData({ format: 'f32-planar', sampleRate: sr, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round(i / sr * 1e6), data });
+    enc.encode(ad); ad.close();
+    if (err) throw err;
+  }
+  await enc.flush(); enc.close();
+  if (err) throw err;
+  return chunks;
+}
+function setExportUI(on) {
+  document.body.classList.toggle('exporting', on);
+  $('#chipRec').classList.toggle('on', on);
+  const b = $('#btnRecord'); b.textContent = on ? '■ Cancel export' : '● Export video'; b.classList.toggle('live', on);
+}
+async function exportVideo() {
+  if (exp.active) { exp.abort = true; return; }
+  if (!fontsReady) return;
+  if (rec.active) stopRecording();
+  if (tap.active) finishTapping(true);
+  spSync.stopPreview(false);
+  const [w, h] = outSize(), fps = +S.fps === 30 ? 30 : 60;
+  const maxRB = renderer.capabilities.maxTextureSize || 4096;
+  const ss = Math.min(clamp(+S.ssaa || 1, 1, 2), maxRB / h);
+  const vcfg = await pickVideoConfig(w, h, fps);
+  if (!vcfg) { toast('This browser can\'t encode H.264, so falling back to live capture.', 'warn'); return startRecording(); }
+  let lib;
+  try { lib = await loadMuxer(); } catch { toast('Could not load the MP4 writer (offline?), so falling back to live capture.', 'warn'); return startRecording(); }
+  const acfg = await pickAudioConfig();
+
+  exp.active = true; exp.abort = false; exp.own = true;
+  setExportUI(true); $('#result').hidden = true;
+  const info = m => { $('#recInfo').textContent = m; };
+  let venc = null;
+  try {
+    stopMusic();
+    clock.virtual = 0; restart();
+    const dur = totalDuration(), frames = Math.max(1, Math.ceil(dur * fps));
+
+    // 1) audio, mixed offline
+    let aChunks = [];
+    if (acfg) {
+      info('Mixing audio…');
+      const ab = await renderSoundtrack(dur);
+      if (ab) aChunks = await encodeAudio(ab, acfg);
+    } else if (audioBuffer || S.recordKeySounds) toast('This browser can\'t encode audio, so the video will be silent.', 'warn');
+
+    // 2) video, frame by frame
+    const muxer = new lib.Muxer({
+      target: new lib.ArrayBufferTarget(), fastStart: 'in-memory', firstTimestampBehavior: 'offset',
+      video: { codec: 'avc', width: w, height: h, frameRate: fps },
+      ...(aChunks.length ? { audio: { codec: acfg.mux, numberOfChannels: 2, sampleRate: 48000 } } : {}),
+    });
+    let ai = 0, vErr = null;
+    const flushAudio = ts => { while (ai < aChunks.length && aChunks[ai][0].timestamp <= ts) { muxer.addAudioChunk(aChunks[ai][0], aChunks[ai][1]); ai++; } };
+    venc = new VideoEncoder({ output: (c, m) => { flushAudio(c.timestamp); muxer.addVideoChunk(c, m); }, error: e => { vErr = e; } });
+    venc.configure(vcfg);
+
+    applyResolution(ss);
+    const out = document.createElement('canvas'); out.width = w; out.height = h;
+    const oc = out.getContext('2d', { alpha: false });
+    oc.imageSmoothingEnabled = true; oc.imageSmoothingQuality = 'high';
+    clock.virtual = 0; restart();
+    const base = performance.now(), started = performance.now();
+    for (let i = 0; i < frames; i++) {
+      if (exp.abort) throw new Error('cancelled');
+      if (vErr) throw vErr;
+      const t = i / fps;
+      clock.virtual = t;
+      step(base + t * 1000, 1 / fps);
+      oc.drawImage(canvas, 0, 0, w, h);                 // supersampled → output size (high-quality filter)
+      const vf = new VideoFrame(out, { timestamp: Math.round(t * 1e6), duration: Math.round(1e6 / fps) });
+      venc.encode(vf, { keyFrame: i % (fps * 2) === 0 });
+      vf.close();
+      while (venc.encodeQueueSize > 6 && !vErr) await yieldNow();
+      if (i % 3 === 0 || i === frames - 1) {
+        const el = (performance.now() - started) / 1000, eta = el / (i + 1) * (frames - i - 1);
+        $('#recProgress').style.width = `${(i + 1) / frames * 100}%`;
+        info(`Rendering frame ${i + 1} / ${frames} · ${w}×${h} · ${fps} fps · ${ss > 1 ? ss + '× supersampled · ' : ''}about ${Math.ceil(eta)}s left`);
+        await yieldNow();
+      }
+    }
+    info('Finishing the MP4…');
+    await venc.flush();
+    if (vErr) throw vErr;
+    flushAudio(Infinity);
+    muxer.finalize();
+    const blob = new Blob([muxer.target.buffer], { type: 'video/mp4' });
+    showResult(blob, 'video/mp4', `Done · MP4 · H.264 ${w}×${h} @ ${fps} fps${aChunks.length ? ' · ' + (acfg.mux === 'aac' ? 'AAC' : 'Opus') + ' audio' : ''}`);
+  } catch (e) {
+    if (e.message === 'cancelled') { info('Export cancelled.'); toast('Export cancelled.'); }
+    else { info('Export failed: ' + (e.message || e)); toast('Export failed: ' + (e.message || e), 'bad', 8000); }
+  } finally {
+    try { if (venc && venc.state !== 'closed') venc.close(); } catch { }
+    clock.virtual = null;
+    applyResolution(liveScale());
+    exp.active = false; exp.own = false;
+    lastNow = lastKeyReal = performance.now(); cardDrawnAt = 0;
+    setExportUI(false);
+    restart();
+  }
+}
+
+document.addEventListener('visibilitychange', () => { if (document.hidden && rec.active) toast('Keep this tab visible while recording — hidden tabs stop rendering.', 'warn', 7000); });
+
+/* =========================================================================
+   13. SPOTIFY — Authorization Code + PKCE (no client secret), search,
+       currently-playing, playback control, progress polling, tap-to-time.
+   ========================================================================= */
+const SPOT = {
+  auth: 'https://accounts.spotify.com/authorize',
+  token: 'https://accounts.spotify.com/api/token',
+  api: 'https://api.spotify.com/v1',
+  scopes: 'user-read-currently-playing user-read-playback-state user-modify-playback-state',
+};
+const LS_TOKEN = 'typecast.spotify.token', LS_PKCE = 'typecast.spotify.pkce', LS_TIMINGS = 'typecast.timings.';
+const MSG_DEV = 'Your Spotify app is in Development Mode. Add this account under User Management in the Spotify dashboard (needs Premium).';
+const MSG_DEVICE = 'Open Spotify on any device first.';
+class SpotifyError extends Error { constructor(msg, code) { super(msg); this.code = code; } }
+let spTok = lsGet(LS_TOKEN), spUser = null;
+
+const spRedirectUri = () => location.origin + location.pathname;
+function randomString(len) {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
+  return Array.from(crypto.getRandomValues(new Uint8Array(len)), x => chars[x % chars.length]).join('');
+}
+async function sha256b64url(str) {
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str)));
+  let s = ''; d.forEach(b => s += String.fromCharCode(b));
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+async function spConnect() {
+  const id = (S.spClientId || '').trim();
+  if (!id) { toast('Paste your Spotify Client ID first.', 'warn'); $('[data-key="spClientId"]').focus(); return; }
+  if (location.protocol === 'file:') { toast("Spotify can't redirect to a file:// page. Serve this folder over http://127.0.0.1:PORT or https.", 'bad', 8000); return; }
+  if (location.hostname === 'localhost') { toast('Spotify no longer accepts "localhost" redirect URIs. Open this page at http://127.0.0.1:' + (location.port || '80') + ' instead.', 'bad', 9000); return; }
+  if (!window.crypto?.subtle) { toast('Secure context required (https or http://127.0.0.1).', 'bad'); return; }
+  const verifier = randomString(64), state = randomString(16);
+  const challenge = await sha256b64url(verifier);
+  lsSet(LS_PKCE, { verifier, state, clientId: id, redirect: spRedirectUri() });
+  const q = new URLSearchParams({
+    response_type: 'code', client_id: id, scope: SPOT.scopes, code_challenge_method: 'S256',
+    code_challenge: challenge, redirect_uri: spRedirectUri(), state,
+  });
+  location.href = `${SPOT.auth}?${q}`;
+}
+async function spHandleCallback() {
+  const q = new URLSearchParams(location.search);
+  if (!q.has('code') && !q.has('error')) return;
+  const pk = lsGet(LS_PKCE);
+  history.replaceState(null, '', spRedirectUri() + location.hash);
+  lsSet(LS_PKCE, null);
+  S.tab = 'music'; saveSettings();
+  if (q.get('error')) { toast('Spotify sign-in was cancelled (' + q.get('error') + ').', 'warn'); return; }
+  if (!pk || pk.state !== q.get('state')) { toast('Spotify sign-in failed (state mismatch). Please try again.', 'bad'); return; }
+  try {
+    const res = await fetch(SPOT.token, {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ grant_type: 'authorization_code', code: q.get('code'), redirect_uri: pk.redirect, client_id: pk.clientId, code_verifier: pk.verifier }),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(j.error_description || j.error || res.status);
+    storeToken(j);
+    toast('Spotify connected ✓', 'good');
+  } catch (e) { toast('Spotify token exchange failed: ' + e.message, 'bad', 8000); }
+}
+function storeToken(j) {
+  spTok = { access_token: j.access_token, refresh_token: j.refresh_token || spTok?.refresh_token, expires_at: Date.now() + (j.expires_in || 3600) * 1000 };
+  lsSet(LS_TOKEN, spTok);
+  renderSpotify();
+}
+let refreshing = null;
+function spRefresh() {
+  if (refreshing) return refreshing;
+  refreshing = (async () => {
+    if (!spTok?.refresh_token) throw new SpotifyError('Connect Spotify first.', 'AUTH');
+    const res = await fetch(SPOT.token, {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: spTok.refresh_token, client_id: (S.spClientId || '').trim() }),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) { spDisconnect(true); throw new SpotifyError('Your Spotify session expired. Connect again.', 'AUTH'); }
+    storeToken(j);
+    return spTok.access_token;
+  })().finally(() => { refreshing = null; });
+  return refreshing;
+}
+async function spAccess() {
+  if (!spTok) throw new SpotifyError('Connect Spotify first.', 'AUTH');
+  if (Date.now() > spTok.expires_at - 60_000) return spRefresh();
+  return spTok.access_token;
+}
+async function spApi(path, { method = 'GET', body } = {}) {
+  let token = await spAccess();
+  const go = tk => fetch(SPOT.api + path, {
+    method, body: body ? JSON.stringify(body) : undefined,
+    headers: { Authorization: `Bearer ${tk}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+  });
+  let res = await go(token);
+  if (res.status === 401) { token = await spRefresh(); res = await go(token); }   // 401 → refresh and retry once
+  if (res.status === 204 || res.status === 202) return null;
+  const text = await res.text(); let j = null; try { j = text ? JSON.parse(text) : null; } catch { }
+  if (res.ok) return j;
+  const reason = j?.error?.reason || '', msg = j?.error?.message || '';
+  if (res.status === 403) {
+    if (reason === 'PREMIUM_REQUIRED' || /premium/i.test(msg)) throw new SpotifyError('Playback control needs Spotify Premium.', 'PREMIUM');
+    throw new SpotifyError(MSG_DEV, 'FORBIDDEN');
+  }
+  if (res.status === 404 || reason === 'NO_ACTIVE_DEVICE') throw new SpotifyError(MSG_DEVICE, 'NO_DEVICE');
+  if (res.status === 429) throw new SpotifyError('Spotify rate limit — wait a few seconds and try again.', 'RATE');
+  if (res.status === 401) { spDisconnect(true); throw new SpotifyError('Your Spotify session expired. Connect again.', 'AUTH'); }
+  throw new SpotifyError(`Spotify error ${res.status}${msg ? ': ' + msg : ''}`, 'HTTP');
+}
+const spFail = e => toast(e.message || String(e), e.code === 'NO_DEVICE' ? 'warn' : 'bad', 8000);
+function spDisconnect(silent) {
+  spTok = null; spUser = null; lsSet(LS_TOKEN, null);
+  spSync.stopPolling();
+  renderSpotify();
+  if (!silent) toast('Spotify disconnected.');
+}
+async function spLoadProfile() {
+  if (!spTok) return;
+  try { spUser = await spApi('/me'); renderSpotify(); } catch (e) { if (e.code !== 'AUTH') spFail(e); }
+}
+
+function normTrack(it) {
+  const imgs = it.album?.images || [];
+  return {
+    source: 'spotify', id: it.id, title: it.name, artists: (it.artists || []).map(a => a.name).join(', '), album: it.album?.name || '',
+    art: (imgs[1] || imgs[0] || {}).url || '', artSmall: (imgs[imgs.length - 1] || {}).url || '',
+    duration_ms: it.duration_ms, uri: it.uri, url: it.external_urls?.spotify || `https://open.spotify.com/track/${it.id}`,
+  };
+}
+let searchTimer = 0, searchSeq = 0;
+async function spSearch(q) {
+  const box = $('#spResults');
+  if (!q.trim()) { box.innerHTML = ''; return; }
+  const seq = ++searchSeq;
+  if (S.musicSource !== 'spotify') return itSearch(q, seq);
+  if (!spTok) { box.innerHTML = '<p class="hint">Connect Spotify to search.</p>'; return; }
+  try {
+    const j = await spApi(`/search?${new URLSearchParams({ q, type: 'track', limit: '10' })}`);
+    if (seq !== searchSeq) return;
+    renderResults((j?.tracks?.items || []).map(normTrack));
+  } catch (e) { spFail(e); }
+}
+function renderResults(list) {
+  const box = $('#spResults'); box.innerHTML = '';
+  if (!list.length) { box.innerHTML = '<p class="hint">No tracks found.</p>'; return; }
+  list.forEach(t => {
+    const b = document.createElement('button'); b.className = 'track'; b.type = 'button';
+    b.innerHTML = `${t.artSmall ? `<img src="${esc(t.artSmall)}" alt="">` : '<span class="ph"></span>'}<span class="tt"><b>${esc(t.title)}</b><i>${esc(t.artists)}${t.album ? ' · ' + esc(t.album) : ''}</i></span><span class="dur">${fmtDur(t.duration_ms)}</span>`;
+    b.onclick = () => selectTrack(t);
+    box.append(b);
+  });
+  const f = document.createElement('div'); f.style.cssText = 'display:flex;justify-content:flex-end;padding:6px 4px 0';
+  f.innerHTML = isSp(list[0])
+    ? `<a class="spbrand" href="https://www.spotify.com" target="_blank" rel="noopener">${SPOTIFY_SVG}Powered by Spotify</a>`
+    : `<a class="spbrand" href="https://music.apple.com" target="_blank" rel="noopener">Search &amp; previews via iTunes ↗</a>`;
+  box.append(f);
+}
+async function spUseNowPlaying() {
+  try {
+    const j = await spApi('/me/player/currently-playing');
+    if (!j || !j.item || j.currently_playing_type !== 'track') { toast('Nothing (or a podcast) is playing right now. Start a song in Spotify first.', 'warn'); return; }
+    selectTrack(normTrack(j.item));
+  } catch (e) { spFail(e); }
+}
+const snake = s => String(s).toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').replace(/[\s-]+/g, '_').replace(/^_+|_+$/g, '') || 'track';
+function selectTrack(t) {
+  if (tap.active) finishTapping(false);
+  spSync.stopPreview(false);
+  S.track = t; saveSettings();
+  retypeFor = S.lyricsCode ? t.id : '';                 // lyrics mode follows the song you pick
+  loadCardArt(t.art);
+  if (isSp(t)) dropPreview();
+  else if (previewFor !== t.id) { dropPreview(); loadPreview(t); }
+  fetchLyrics(t);
+  const name = snake(t.title);
+  S.terminalText = [
+    `   Compiling ${name} v0.1.0`,
+    `    Finished \`release\` profile [optimized] target(s) in 0.42s`,
+    `     Running \`target/release/${name}\``,
+    `♪ ${t.artists} — ${t.title}`,
+  ].join('\n');
+  setControl($('[data-key="terminalText"]'), S.terminalText);
+  loadTimings();
+  renderSpotify(); renderTimings();
+  dirty = true;
+  restart();
+  toast(retypeFor ? `Selected “${t.title}”. Getting its lyrics ready to type…` : `Selected “${t.title}”`, 'good', 2500);
+  maybeRetype();
+}
+
+// ---- playback + progress sync ----
+async function spPlay(uri, position_ms = 0) {
+  try { await spApi('/me/player/play', { method: 'PUT', body: { uris: [uri], position_ms } }); }
+  catch (e) {
+    if (e.code !== 'NO_DEVICE') throw e;
+    // no active device: try the first available one before giving up
+    const dv = await spApi('/me/player/devices').catch(() => null);
+    const d = dv?.devices?.find(x => !x.is_restricted);
+    if (!d) throw e;
+    await spApi(`/me/player/play?device_id=${encodeURIComponent(d.id)}`, { method: 'PUT', body: { uris: [uri], position_ms } });
+  }
+}
+const spSync = {
+  timer: 0, inflight: false, last: null, disp: 0, dispAt: 0, preview: false, errors: 0,
+  startPolling() { if (this.timer) return; this.poll(); this.timer = setInterval(() => this.poll(), 500); },
+  stopPolling() { clearInterval(this.timer); this.timer = 0; },
+  reset(ms = 0, playing = true) { this.last = { progress: ms, at: performance.now(), playing }; this.disp = ms; this.dispAt = performance.now(); },
+  async poll() {
+    if (this.inflight || !spTok) return;
+    this.inflight = true;
+    const t0 = performance.now();
+    try {
+      const j = await spApi('/me/player/currently-playing');
+      const t1 = performance.now();
+      if (j) this.last = { progress: (j.progress_ms || 0) + (j.is_playing ? (t1 - t0) / 2 : 0), at: t1, playing: !!j.is_playing, id: j.item?.id };
+      else if (this.last) this.last.playing = false;
+      this.errors = 0;
+    } catch (e) {
+      if (++this.errors === 3) { spFail(e); this.stopPolling(); }
+    } finally { this.inflight = false; }
+  },
+  // interpolated song time (ms) with gentle drift correction so the clock never jitters
+  songMs() {
+    const now = performance.now();
+    if (!this.last) return 0;
+    const raw = this.last.progress + (this.last.playing ? now - this.last.at : 0);
+    let pred = this.disp + (this.last.playing ? now - this.dispAt : 0);
+    const err = raw - pred;
+    if (Math.abs(err) > 300) pred = raw; else pred += err * 0.08;
+    this.disp = pred; this.dispAt = now;
+    return Math.max(0, pred);
+  },
+  async startPreview() {
+    if (!S.track) return toast('Pick a track first.', 'warn');
+    ensureAudio();
+    try {
+      await spPlay(S.track.uri, 0);
+      this.reset(0, true); this.preview = true; this.startPolling();
+      restart('spotify');
+      if (!activeTimings()) toast('Tip: tap line timings for true beat sync. Using base speed for now.', 'info', 5000);
+    } catch (e) { spFail(e); }
+  },
+  stopPreview(pauseSpotify) {
+    if (!this.preview) return;
+    this.preview = false;
+    if (!tap.active) this.stopPolling();
+    if (clock.source === 'spotify') { clock.pause(); clock.source = 'wall'; }
+    if (pauseSpotify) spApi('/me/player/pause', { method: 'PUT' }).catch(() => { });
+  },
+};
+
+// ---- line timings (tap to time, nudge, save per track) ----
+let curTimings = null;   // { stamps: [ms|null per line], lines: count }
+const tap = { active: false, order: [], idx: 0, mode: 'spotify' };
+const tapNowMs = () => tap.mode === 'audio' ? songBaseMs() + clock.time() * 1000 : spSync.songMs();
+function loadTimings() { curTimings = S.track ? lsGet(LS_TIMINGS + S.track.id) : null; }
+function saveTimings() { if (S.track) lsSet(LS_TIMINGS + S.track.id, curTimings); }
+function activeTimings() {
+  if (!S.useTimings || !S.track || !curTimings?.stamps?.some(v => v != null)) return null;
+  const base = songBaseMs();
+  const ts = DOC.lines.map((_, i) => { const v = curTimings.stamps[i]; if (v == null) return null; const sec = (v + S.syncOffset - base) / 1000; return sec >= 0 ? sec : null; });
+  return ts.some(v => v != null) ? ts : null;
+}
+async function startTapping() {
+  if (!S.track) return toast('Pick a track first.', 'warn');
+  const mode = isSp(S.track) && spTok ? 'spotify' : audioBuffer ? 'audio' : null;
+  if (!mode) return toast(isSp(S.track) ? 'Connect Spotify (or load an audio file) first.' : 'The preview is still loading — try again in a second.', 'warn');
+  ensureAudio();
+  try {
+    if (mode === 'spotify') { await spPlay(S.track.uri, 0); spSync.reset(0, true); spSync.startPolling(); }
+    else spSync.stopPreview(false);
+    tap.mode = mode;
+    tap.active = true;
+    tap.order = DOC.lines.map((l, i) => l.blank ? -1 : i).filter(i => i >= 0);
+    tap.idx = 0;
+    curTimings = { stamps: new Array(DOC.lines.length).fill(null), lines: DOC.lines.length, from: 'tap' };
+    if (mode === 'audio') restart();              // plays the audio from the top on the audio clock
+    renderTap(); renderTimings();
+    $('#tapPanel').classList.add('on');
+    $('#btnTap').focus({ preventScroll: true });
+  } catch (e) { spFail(e); }
+}
+function tapNext() {
+  if (!tap.active) return;
+  const li = tap.order[tap.idx]; if (li == null) return;
+  curTimings.stamps[li] = Math.round(tapNowMs());
+  tap.idx++;
+  keySound('enter');
+  if (tap.idx >= tap.order.length) finishTapping(true); else { renderTap(); renderTimings(); }
+}
+function tapUndo() {
+  if (!tap.active || tap.idx === 0) return;
+  tap.idx--; curTimings.stamps[tap.order[tap.idx]] = null; renderTap(); renderTimings();
+}
+function finishTapping(save) {
+  if (!tap.active) return;
+  tap.active = false;
+  $('#tapPanel').classList.remove('on');
+  if (!spSync.preview) spSync.stopPolling();
+  if (save && curTimings.stamps.some(v => v != null)) {
+    saveTimings(); S.useTimings = true; setControl($('[data-key="useTimings"]'), true); saveSettings();
+    toast(`Saved ${curTimings.stamps.filter(v => v != null).length} line timings for “${S.track.title}”.`, 'good');
+    restart();
+  }
+  renderTimings();
+}
+function renderTap() {
+  const li = tap.order[tap.idx];
+  $('#tapCount').textContent = `${tap.idx} / ${tap.order.length}`;
+  $('#tapNext').textContent = li != null ? `${S.firstLine + li}  ${DOC.lines[li].text.trim()}` : '✓ all lines timed';
+}
+function renderTimings() {
+  const box = $('#timingsList');
+  if (!S.track) { box.innerHTML = '<p class="hint">Select a track to time lines against it.</p>'; return; }
+  const st = curTimings?.stamps || [];
+  let html = '';
+  DOC.lines.forEach((l, i) => {
+    if (l.blank) return;
+    const v = st[i];
+    html += `<div class="trow"><span class="ln">${S.firstLine + i}</span><code>${esc(l.text.trim())}</code><span class="ts ${v == null ? 'none' : ''}">${v == null ? '—' : fmtClock(v / 1000)}</span><button data-li="${i}" data-d="-100" title="−100ms">−</button><button data-li="${i}" data-d="100" title="+100ms">+</button></div>`;
+  });
+  box.innerHTML = html;
+  if (curTimings && curTimings.lines !== DOC.lines.length) box.insertAdjacentHTML('afterbegin', '<p class="note bad" style="margin:0 0 6px">The code changed since these timings were tapped — line numbers may no longer match.</p>');
+}
+$('#timingsList').addEventListener('click', e => {
+  const b = e.target.closest('button[data-li]'); if (!b || !curTimings) return;
+  const li = +b.dataset.li; if (curTimings.stamps[li] == null) return;
+  curTimings.stamps[li] = Math.max(0, curTimings.stamps[li] + +b.dataset.d);
+  saveTimings(); renderTimings(); scheduleRestart();
+});
+
+function fitToSong() {
+  if (!S.track) return toast('Pick a track first.', 'warn');
+  const dur = audioBuffer ? audioBuffer.duration : S.track.duration_ms / 1000, src = DOC.src;
+  let chars = 0, pauses = 0;
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (c === ' ' && (i === 0 || src[i - 1] === '\n' || (src[i - 1] === ' ' && /^\s*$/.test(src.slice(src.lastIndexOf('\n', i) + 1, i))))) continue; // auto-indent
+    chars++;
+    if (c === ';' || c === '{' || c === '}' || c === '\n') pauses++;
+  }
+  const typing = dur - S.startDelay - S.endHold - pauses * S.punctPause / 1000;
+  if (typing <= 1) return toast('The song is too short for this much code with these pauses. Lower the punctuation pause or end hold.', 'warn');
+  S.speed = Math.round(clamp(chars / typing, 0.5, 60) * 2) / 2;
+  setControl($('[data-key="speed"]'), S.speed); saveSettings();
+  restart();
+  toast(`Speed set to ${S.speed} cps — typing ends right as ${audioBuffer ? 'the audio' : '“' + S.track.title + '”'} does.` + (activeTimings() ? ' (Line timings are on and override speed.)' : ''), 'good', 6000);
+}
+
+function renderSpotify() {
+  const connected = !!spTok;
+  $$('.tab .dot').forEach(d => d.classList.toggle('on', connected));
+  $('#spRedirect').textContent = location.protocol === 'file:' ? '(serve over http://127.0.0.1:PORT first)' : spRedirectUri();
+  let env = '';
+  if (location.protocol === 'file:') env = '<div class="note bad">Opened as a file. Serve this folder (e.g. <span class="mono">python3 -m http.server 5173 --bind 127.0.0.1</span>) and open <span class="mono">http://127.0.0.1:5173</span>.</div>';
+  else if (location.hostname === 'localhost') env = `<div class="note bad">Spotify rejects "localhost" redirect URIs. Open <span class="mono">http://127.0.0.1:${location.port || 80}${location.pathname}</span> instead.</div>`;
+  else if (location.protocol !== 'https:' && location.hostname !== '127.0.0.1' && location.hostname !== '[::1]') env = '<div class="note bad">Spotify requires https (or http://127.0.0.1 for local dev).</div>';
+  $('#spEnvNote').innerHTML = env;
+  $('#btnSpConnect').textContent = connected ? 'Reconnect' : 'Connect Spotify';
+  $('#btnSpDisconnect').hidden = !connected;
+  $('#spStatus').textContent = connected ? `Connected${spUser?.display_name ? ' as ' + spUser.display_name : ''}` : 'Not connected';
+  // source switch
+  const src = S.musicSource === 'spotify' ? 'spotify' : 'itunes';
+  $$('#srcSeg button').forEach(b => b.classList.toggle('on', b.dataset.src === src));
+  $('#spSetup').hidden = src !== 'spotify';
+  $('#btnNowPlaying').hidden = src !== 'spotify';
+  $('#btnNowPlaying').disabled = !connected;
+  $('#spSearch').placeholder = src === 'spotify' ? (connected ? 'Search Spotify tracks…' : 'Connect Spotify below to search…') : 'Search any song — free, no login…';
+  $('#srcHint').innerHTML = src === 'spotify'
+    ? 'Full songs, synced live with Spotify on any of your devices. Spotify audio can\'t be recorded into the video.'
+    : 'Free, no account. Every song comes with a 30-second preview that <b>gets recorded into your video</b>.';
+  // selected track
+  const t = S.track, sp = isSp(t), pvLoaded = !!t && !sp && soundKind === 'preview' && previewFor === t.id;
+  $('#spTrack').classList.toggle('hint', !t);
+  const sub = !t ? '' : sp ? `${fmtDur(t.duration_ms)} · ${esc(t.uri)}`
+    : `${fmtDur(t.duration_ms)} · ${pvLoaded ? `30s preview loaded ✓` : soundKind === 'file' ? 'using your audio file' : t.preview ? 'loading preview…' : 'no preview available'}`;
+  const open = !t ? '' : sp ? `<a class="spbrand" href="${esc(t.url)}" target="_blank" rel="noopener">${SPOTIFY_SVG}Open in Spotify</a>`
+    : (t.url ? `<a class="spbrand" href="${esc(t.url)}" target="_blank" rel="noopener">Open in Apple Music ↗</a>` : '');
+  $('#spTrack').innerHTML = t
+    ? `<div class="selected${sp ? '' : ' it'}">${t.art ? `<img src="${esc(t.art)}" alt="">` : ''}<div class="meta"><b>${esc(t.title)}</b><span>${esc(t.artists)}</span><span class="mono" style="font-size:12px">${sub}</span>${open}</div></div>`
+    : 'No track selected yet.';
+  const ol = $('#spOpenLink');
+  if (!t || sp) { ol.href = t?.url || 'https://open.spotify.com'; ol.innerHTML = `${SPOTIFY_SVG}Powered by Spotify`; ol.hidden = !t && src !== 'spotify'; }
+  else { ol.href = t.url || 'https://music.apple.com'; ol.textContent = 'Preview via iTunes ↗'; ol.hidden = false; }
+  $('#btnFit').disabled = !t;
+  $('#btnUsePreview').hidden = !t || sp || !t.preview || pvLoaded;
+  ['#btnSpPlay', '#btnSyncPreview', '#btnSpPause'].forEach(sel => { $(sel).hidden = t ? !sp : src !== 'spotify'; $(sel).disabled = !t || !connected; });
+  $('#btnSpPause').disabled = !connected;
+  $('#btnTapStart').disabled = !t || !((sp && connected) || audioBuffer);
+  $('#btnTimingsClear').disabled = !t;
+  renderLyrics();
+}
+
+/* =========================================================================
+   13b. FREE MUSIC — iTunes Search (no key; 30-second previews that CAN be
+        recorded) and LRCLIB (no key; synced lyrics → automatic line timing).
+        All timings are stored in *song* time; when a preview plays, its
+        position inside the song (previewStart) is subtracted.
+   ========================================================================= */
+const ITUNES = 'https://itunes.apple.com/search', LRCLIB = 'https://lrclib.net/api';
+const LS_LYRICS = 'typecast.lyrics.', LS_PVSTART = 'typecast.pvstart.';
+let soundKind = null;            // what audioBuffer holds: 'file' | 'preview' | null
+let previewFor = '';             // id of the track whose preview is loaded
+const lyr = { id: '', lines: [], status: 'idle', approx: false, cur: -1 };   // lines: [{ ms, text }]
+const isSp = t => !!t && t.source !== 'itunes';    // tracks saved before iTunes support are Spotify ones
+
+// ---- iTunes search + preview audio ----
+const itCountry = () => { const m = /[-_]([A-Za-z]{2})$/.exec(navigator.language || ''); return m ? m[1].toUpperCase() : 'US'; };
+function normItunes(r) {
+  const id = 'it' + r.trackId;
+  return {
+    source: 'itunes', id, title: r.trackName || 'Untitled', artists: r.artistName || '', album: r.collectionName || '',
+    art: (r.artworkUrl100 || '').replace(/\/\d+x\d+bb\./, '/600x600bb.'), artSmall: r.artworkUrl60 || r.artworkUrl100 || '',
+    duration_ms: r.trackTimeMillis || 30000, url: r.trackViewUrl || '', preview: r.previewUrl || '',
+    previewStart: lsGet(LS_PVSTART + id),
+  };
+}
+async function itSearch(q, seq) {
+  const box = $('#spResults');
+  try {
+    const r = await fetch(`${ITUNES}?${new URLSearchParams({ term: q, media: 'music', entity: 'song', limit: '10', country: itCountry() })}`);
+    if (!r.ok) throw new Error(`iTunes search failed (${r.status}). Try again in a moment.`);
+    const j = await r.json();
+    if (seq !== searchSeq) return;
+    renderResults((j.results || []).filter(x => x.previewUrl).map(normItunes));
+  } catch (e) { if (seq === searchSeq) box.innerHTML = `<p class="hint">${esc(e.message || 'Search failed.')}</p>`; }
+}
+async function decodeAudio(buf) {
+  if (actx) return actx.decodeAudioData(buf);
+  // no user gesture yet: decode offline, the buffer plays fine on the real context later
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  return new OAC(2, 1, 48000).decodeAudioData(buf);
+}
+async function loadPreview(t, quiet = false) {
+  if (!t?.preview) return;
+  $('#audioName').textContent = 'Loading preview…';
+  try {
+    const r = await fetch(t.preview);
+    if (!r.ok) throw new Error(String(r.status));
+    const buf = await decodeAudio(await r.arrayBuffer());
+    if (S.track?.id !== t.id || soundKind === 'file') return;          // user moved on meanwhile
+    stopMusic(); audioBuffer = buf; soundKind = 'preview'; previewFor = t.id; audioFileName = '';
+    if (!quiet && !retypeFor) toast('30-second preview loaded. It plays with ▶ Play and is recorded into the video.', 'good');
+    restart();
+  } catch { if (!quiet) toast('Could not load the preview audio for this song.', 'bad'); if (S.track?.id === t.id) previewFailed = t.id; }
+  updateAudioName(); renderSpotify();
+  maybeRetype();
+}
+function dropPreview() {
+  if (soundKind !== 'preview') return;
+  stopMusic(); audioBuffer = null; soundKind = null; previewFor = '';
+  if (clock.source === 'audio') { const t = clock.time(); clock.source = 'wall'; clock.base = t; clock.startPerf = performance.now(); }
+  updateAudioName();
+}
+function updateAudioName() {
+  setTimeout(updateStatus);
+  $('#audioName').textContent = !audioBuffer ? 'No file'
+    : soundKind === 'preview' ? `Preview · ${S.track?.title || ''} · ${fmtDur(audioBuffer.duration * 1000)}`
+    : `${audioFileName} · ${fmtDur(audioBuffer.duration * 1000)}`;
+}
+// where the playing audio sits inside the song, and the current song time
+const previewActive = () => soundKind === 'preview' && !!S.track && S.track.source === 'itunes';
+const songBaseMs = () => previewActive() ? (S.track.previewStart || 0) : 0;
+function songNowMs() { return clock.source === 'spotify' ? spSync.songMs() : songBaseMs() + clock.time() * 1000; }
+const lyricsAligned = () => !(previewActive() && S.track.previewStart == null);
+function setPreviewStart(ms) {
+  const t = S.track; if (!t) return;
+  const old = t.previewStart || 0;
+  t.previewStart = Math.max(0, Math.round(ms)); delete t.pvGuess;
+  lsSet(LS_PVSTART + t.id, t.previewStart); saveSettings();
+  // tapped timings were taken against the preview audio, so they move with it
+  if (curTimings && curTimings.from !== 'lyrics') {
+    curTimings.stamps = curTimings.stamps.map(v => v == null ? v : v + (t.previewStart - old)); saveTimings(); renderTimings();
+  }
+  renderLyrics();
+  if (curTimings?.from === 'lyrics') autoTimeFromLyrics(true); else scheduleRestart(150);
+}
+
+// ---- LRCLIB synced lyrics ----
+function parseLrc(text) {
+  const out = [];
+  for (const raw of String(text || '').split('\n')) {
+    const tags = [...raw.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)];
+    if (!tags.length) continue;
+    const line = raw.replace(/\[[^\]]*\]/g, '').trim();
+    if (!line) continue;                                   // instrumental gaps
+    for (const m of tags) out.push({ ms: Math.round((+m[1] * 60 + +m[2]) * 1000), text: line });
+  }
+  return out.sort((a, b) => a.ms - b.ms);
+}
+const firstArtist = a => String(a || '').split(/\s*(?:,|&|\bfeat\.?|\bft\.?|\bx\b)\s*/i)[0].trim();
+async function fetchLyrics(t) {
+  Object.assign(lyr, { id: t.id, lines: [], status: 'loading', approx: false, cur: -1 });
+  renderLyrics(); dirty = true;
+  const cached = lsGet(LS_LYRICS + t.id);
+  if (cached) { Object.assign(lyr, { lines: cached.lines || [], status: cached.status || 'none', approx: !!cached.approx }); renderLyrics(); maybeRetype(); return; }
+  const artist = firstArtist(t.artists), dur = Math.round(t.duration_ms / 1000);
+  try {
+    let hit = null, approx = false;
+    const q = { track_name: t.title, artist_name: artist, duration: String(dur) };
+    if (t.album) q.album_name = t.album;
+    const r = await fetch(`${LRCLIB}/get?${new URLSearchParams(q)}`);
+    if (r.ok) hit = await r.json();
+    else if (r.status !== 404) throw new Error(String(r.status));
+    if (!hit?.syncedLyrics) {
+      const r2 = await fetch(`${LRCLIB}/search?${new URLSearchParams({ track_name: t.title, artist_name: artist })}`);
+      const list = r2.ok ? await r2.json() : [];
+      const synced = list.filter(x => x.syncedLyrics);
+      const close = synced.find(x => Math.abs((x.duration || 0) - dur) <= 3);
+      if (close) hit = close; else if (synced[0]) { hit = synced[0]; approx = true; } else hit = hit || list[0] || null;
+    }
+    if (lyr.id !== t.id) return;
+    lyr.lines = parseLrc(hit?.syncedLyrics);
+    lyr.approx = approx && lyr.lines.length > 0;
+    lyr.status = lyr.lines.length ? 'ok' : hit?.instrumental ? 'instrumental' : hit?.plainLyrics ? 'plain' : 'none';
+    lsSet(LS_LYRICS + t.id, { lines: lyr.lines, status: lyr.status, approx: lyr.approx });
+  } catch { if (lyr.id === t.id) lyr.status = 'error'; }
+  renderLyrics();
+  maybeRetype();
+}
+function lyricIndexAt(ms) {
+  let lo = 0, hi = lyr.lines.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (lyr.lines[m].ms <= ms) lo = m + 1; else hi = m; }
+  return lo - 1;
+}
+// the lyrics inside the audio window (all of them for a full song / Spotify)
+function lyricsInWindow() {
+  const base = songBaseMs(), endMs = previewActive() && audioBuffer ? base + audioBuffer.duration * 1000 - 400 : Infinity;
+  return lyr.lines.filter(l => l.ms >= base && l.ms < endMs);
+}
+// render lyrics as code in the language of the file tab
+function lyricsToCode(t, lines) {
+  const ext = (String(S.fileName).split('.').pop() || '').toLowerCase(), name = snake(t.title), by = firstArtist(t.artists);
+  const str = x => JSON.stringify(String(x));
+  const camel = name.replace(/_([a-z0-9])/g, (_, ch) => ch.toUpperCase());
+  if (ext === 'js' || ext === 'ts' || ext === 'jsx' || ext === 'tsx')
+    return { head: [`// ${t.title} — ${by}`, `function ${camel}() {`], body: lines.map(l => `  console.log(${str(l.text)});`), tail: ['}'] };
+  if (ext === 'py')
+    return { head: [`# ${t.title} — ${by}`, `def ${name}():`], body: lines.map(l => `    print(${str(l.text)})`), tail: [] };
+  if (ext === 'go')
+    return { head: [`// ${t.title} — ${by}`, `func ${camel}() {`], body: lines.map(l => `\tfmt.Println(${str(l.text)})`.replace('\t', '    ')), tail: ['}'] };
+  return { head: [`// ${t.title} — ${by}`, `fn ${name}() {`], body: lines.map(l => `    println!(${str(l.text)});`), tail: ['}'], rust: true };
+}
+let retypeFor = '', previewFailed = '';
+function maybeRetype() {
+  const t = S.track;
+  if (!t || retypeFor !== t.id) return;
+  if (lyr.id !== t.id || lyr.status === 'loading') return;                       // lyrics not in yet
+  const needsPreview = !isSp(t) && t.preview && soundKind !== 'file';
+  if (needsPreview && previewFor !== t.id && previewFailed !== t.id) return;     // preview not in yet
+  retypeFor = '';
+  if (!lyr.lines.length) { restoreMyCode(true); return toast(`No synced lyrics for “${t.title}”, so your own code is back.`, 'warn', 5000); }
+  if (!lyricsAligned()) {
+    // unknown preview position: provisional guess = the clip opens just before the first sung line.
+    // Clicking a lyric while the preview plays replaces it with the exact position and retypes.
+    t.previewStart = Math.max(0, lyr.lines[0].ms - 1500); t.pvGuess = true; saveSettings();
+    typeLyrics(true);
+    return toast(`Typing “${t.title}”. To lock the timing, press play and click a lyric the moment you hear it.`, 'warn', 8000);
+  }
+  typeLyrics(true);
+  toast(`Now typing “${t.title}”.`, 'good', 3000);
+}
+
+function typeLyrics(quiet = false) {
+  const t = S.track; if (!t || !lyr.lines.length) return;
+  if (!lyricsAligned()) return toast('First show Glyphcut where the preview starts: press play (space), then click the lyric the moment you hear it.', 'warn', 8000);
+  let avail = lyricsInWindow();
+  if (!avail.length) return toast('No lyric lines fall inside this audio.', 'warn');
+  // the two header lines need ~2.4s; if the first lyric comes sooner, start on the next one so nothing rushes
+  if (avail.length > 2 && avail[0].ms - songBaseMs() < 2400) avail = avail.slice(1);
+  const code = lyricsToCode(t, avail);
+  if (!S.lyricsCode) { S.codeBackup = S.code; S.fileBackup = S.fileName; }   // keep the user's own code to restore later
+  const ext = /\.(rs|js|ts|jsx|tsx|py|go)$/i.exec(S.fileName)?.[0] || '.rs';
+  S.fileName = snake(t.title) + ext; setControl($('[data-key="fileName"]'), S.fileName);
+  S.code = [...code.head, ...code.body, ...code.tail].join('\n');
+  S.lyricsCode = true;
+  setControl($('[data-key="code"]'), S.code);
+  DOC = buildDoc(S.code);
+  // header types in just before the first lyric, then one code line per lyric, each starting as it's sung
+  const stamps = new Array(DOC.lines.length).fill(null), first = avail[0].ms, floor = songBaseMs() + 200;
+  const h = code.head.length;
+  for (let k = 0; k < h; k++) stamps[k] = Math.max(floor + k * 250, first - (h - k) * 1300);
+  avail.forEach((l, k) => { stamps[h + k] = l.ms; });
+  curTimings = { stamps, lines: DOC.lines.length, from: 'lyrics', mode: 'type' }; saveTimings();
+  S.useTimings = true; setControl($('[data-key="useTimings"]'), true); saveSettings();
+  spSync.stopPreview(false);
+  renderTimings(); renderLyrics(); dirty = true; restart();
+  if (!quiet) toast(`Typing ${avail.length} lyric lines, each one as it's sung. Press R to watch from the top.`, 'good', 6000);
+}
+function restoreMyCode(quiet = false) {
+  if (!S.lyricsCode) return;
+  S.code = S.codeBackup || SAMPLE_CODE; S.lyricsCode = false;
+  if (S.fileBackup) { S.fileName = S.fileBackup; setControl($('[data-key="fileName"]'), S.fileName); }
+  setControl($('[data-key="code"]'), S.code);
+  DOC = buildDoc(S.code);
+  curTimings = null; if (S.track) lsSet(LS_TIMINGS + S.track.id, null);
+  saveSettings(); renderTimings(); renderLyrics(); dirty = true; restart();
+  if (!quiet) toast('Your code is back.', 'good', 2500);
+}
+function autoTimeFromLyrics(quiet = false) {
+  const t = S.track; if (!t || !lyr.lines.length) return;
+  if (curTimings?.mode === 'type' && S.lyricsCode) return typeLyrics(quiet);
+  if (!lyricsAligned()) return toast('First show Glyphcut where the preview starts: press play (space), then click the lyric the moment you hear it.', 'warn', 8000);
+  const base = songBaseMs(), endMs = previewActive() && audioBuffer ? base + audioBuffer.duration * 1000 - 400 : Infinity;
+  const avail = lyr.lines.filter(l => l.ms >= base && l.ms < endMs);
+  const code = DOC.lines.map((l, i) => l.blank ? -1 : i).filter(i => i >= 0);
+  const n = Math.min(code.length, avail.length);
+  if (!n) return toast('No lyric lines fall inside this audio.', 'warn');
+  const stamps = new Array(DOC.lines.length).fill(null);
+  for (let k = 0; k < n; k++) stamps[code[k]] = avail[k].ms;
+  curTimings = { stamps, lines: DOC.lines.length, from: 'lyrics' }; saveTimings();
+  S.useTimings = true; setControl($('[data-key="useTimings"]'), true); saveSettings();
+  spSync.stopPreview(false);
+  renderTimings(); restart();
+  if (!quiet) toast(`Timed ${n} code lines to the lyrics.` + (code.length > n ? ` The other ${code.length - n} type at base speed after the last lyric.` : ''), 'good', 6500);
+}
+function renderLyrics() {
+  const t = S.track, box = $('#lyrList');
+  const msg = !t ? 'Select a track to look up its synced lyrics.' : ({
+    loading: 'Looking up synced lyrics on LRCLIB…',
+    ok: `${lyr.lines.length} timed lyric lines found${lyr.approx ? ' (closest match, may be a different version of the song)' : ''}.`,
+    plain: 'LRCLIB only has untimed lyrics for this song, so it can\'t be auto-timed. Use Tap timing below instead.',
+    instrumental: 'LRCLIB lists this song as instrumental. Use Tap timing below instead.',
+    none: 'No lyrics found on LRCLIB for this song. Use Tap timing below instead.',
+    error: 'Could not reach LRCLIB. Check your connection, then select the song again.',
+  }[lyr.status] || '');
+  $('#lyrStatus').textContent = msg;
+  $('#pvRow').hidden = !(previewActive() && lyr.lines.length);
+  $('#pvStart').textContent = t?.previewStart == null ? 'not set' : (t.pvGuess ? '≈ ' : '') + fmtClock(t.previewStart / 1000) + (t.pvGuess ? ' (guess)' : '');
+  $('#btnLyrAuto').disabled = !lyr.lines.length;
+  $('#btnLyrType').disabled = !lyr.lines.length;
+  $('#btnLyrRestore').hidden = !S.lyricsCode;
+  updateStatus(); renderMarkers();
+  box.innerHTML = lyr.lines.map((l, i) => `<button type="button" class="lrow${i === lyr.cur ? ' cur' : ''}" data-i="${i}"><span class="ts">${fmtClock(l.ms / 1000)}</span><span>${esc(l.text)}</span></button>`).join('');
+}
+function highlightLyric() {
+  const box = $('#lyrList');
+  box.querySelector('.lrow.cur')?.classList.remove('cur');
+  const b = box.querySelector(`.lrow[data-i="${lyr.cur}"]`);
+  if (!b) return;
+  b.classList.add('cur');
+  if (box.offsetParent) box.scrollTop = b.offsetTop - box.clientHeight / 2 + b.offsetHeight / 2;   // keep it centred, without moving the page
+}
+function onLyricClick(i) {
+  const l = lyr.lines[i]; if (!l || !S.track) return;
+  if (previewActive()) {
+    // clicked while the preview plays → that lyric started (now − reaction time) into the clip
+    const playing = clock.running && clock.source === 'audio';
+    const at = playing ? Math.max(0, clock.time() * 1000 - 180) : 0;
+    setPreviewStart(l.ms - at);
+    toast(playing ? `Synced: the preview starts ${fmtClock(S.track.previewStart / 1000)} into the song.`
+      : 'Set the preview to start on this lyric. For a precise sync, click while the preview is playing.', 'good', 4500);
+    return;
+  }
+  if (clock.source === 'spotify') return toast('Lyric times are song times. Use ◉ Preview in sync to watch them in Spotify.', 'info', 3500);
+  // otherwise jump playback to this lyric
+  ensureAudio();
+  seekSnap = true; clock.start(Math.max(0, (l.ms + S.syncOffset - songBaseMs()) / 1000)); updateTransport();
+}
+
+/* =========================================================================
+   14. UI BINDING — every [data-key] control mirrors a setting
+   ========================================================================= */
+const pct = v => `${Math.round(v * 100)}%`, deg = v => `${(+v).toFixed(+v % 1 ? 1 : 0)}°`;
+const FMT = {
+  speed: v => `${(+v).toFixed(1).replace(/\.0$/, '')} cps`, punctPause: v => `${v} ms`, startDelay: v => `${(+v).toFixed(1)} s`,
+  keyVolume: pct, glow: v => (+v).toFixed(2), blur: v => `${Math.round(v)}%`, grain: pct, vignette: pct, aberration: pct,
+  distance: v => (+v).toFixed(2), fov: deg, yaw: deg, pitch: deg, roll: deg, follow: v => `${Math.round(v)}%`,
+  framing: v => (+v).toFixed(2), driftAmount: v => `${(+v).toFixed(1)}×`, endHold: v => `${(+v).toFixed(1)} s`,
+  syncOffset: v => `${v > 0 ? '+' : ''}${v} ms`,
+};
+function setControl(el, v) {
+  if (!el) return;
+  if (el.type === 'checkbox') el.checked = !!v; else el.value = v ?? '';
+  if (el.type === 'range') {
+    const p = (el.value - el.min) / (el.max - el.min) * 100; el.style.setProperty('--p', `${p}%`);
+  }
+  const out = $(`output[data-out="${el.dataset.key}"]`);
+  if (out && FMT[el.dataset.key]) out.textContent = FMT[el.dataset.key](el.value);
+}
+let restartTimer = 0, codeTimer = 0;
+function scheduleRestart(ms = 350) { clearTimeout(restartTimer); restartTimer = setTimeout(() => { spSync.stopPreview(false); restart(); }, ms); }
+function onSetting(key) {
+  switch (key) {
+    case 'code': if (S.lyricsCode) { S.lyricsCode = false; renderLyrics(); } clearTimeout(codeTimer); codeTimer = setTimeout(() => { DOC = buildDoc(S.code); renderTimings(); restart(); }, 450); break;
+    case 'speed': case 'humanize': case 'punctPause': case 'startDelay': case 'useTimings': case 'syncOffset': scheduleRestart(); break;
+    case 'theme': case 'glow': case 'grain': case 'vignette': case 'aberration': applyLook(); dirty = true; break;
+    case 'resolution': applyResolution(liveScale()); updateStatus(); renderMarkers(); break;
+    case 'fps': updateStatus(); break;
+    case 'firstLine': renderTimings(); dirty = true; break;
+    case 'yaw': case 'pitch': case 'roll': case 'distance': case 'fov': case 'framing':
+      S.preset = ''; $$('.pchip').forEach(b => b.classList.remove('on')); break;
+    default: dirty = true;
+  }
+}
+function bindControls() {
+  $$('[data-key]').forEach(el => {
+    const key = el.dataset.key;
+    setControl(el, S[key]);
+    const ev = (el.tagName === 'SELECT' || el.type === 'checkbox') ? 'change' : 'input';
+    el.addEventListener(ev, () => {
+      let v;
+      if (el.type === 'checkbox') v = el.checked;
+      else if (el.type === 'range' || el.type === 'number') { v = parseFloat(el.value); if (Number.isNaN(v)) return; }
+      else v = el.value;
+      S[key] = v; setControl(el, v); saveSettings(); onSetting(key);
+    });
+  });
+}
+function selectTab(name) {
+  S.tab = name; saveSettings();
+  $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+  $$('.panel').forEach(p => p.classList.toggle('on', p.dataset.panel === name));
+}
+function applyPreset(name) {
+  const p = PRESETS[name]; if (!p) return;
+  Object.assign(S, p); S.preset = name; saveSettings();
+  Object.keys(p).forEach(k => setControl($(`[data-key="${k}"]`), S[k]));
+  $$('.pchip').forEach(b => b.classList.toggle('on', b.dataset.preset === name));
+}
+
+function wireUI() {
+  bindControls();
+  $$('.tab').forEach(b => b.onclick = () => selectTab(b.dataset.tab));
+  selectTab(S.tab || 'code');
+  $$('.pchip').forEach(b => { b.onclick = () => applyPreset(b.dataset.preset); b.classList.toggle('on', b.dataset.preset === S.preset); });
+
+  $('#btnPlay').onclick = () => { ensureAudio(); if (tap.active) finishTapping(true); spSync.stopPreview(true); restart(); };
+  $('#btnPause').onclick = togglePause;
+  $('#btnSample').onclick = () => { S.code = SAMPLE_CODE; setControl($('[data-key="code"]'), S.code); saveSettings(); onSetting('code'); };
+  $('#btnSafe').onclick = () => $('#safe').classList.toggle('on');
+  $('#btnShot').onclick = downloadCover;
+  $('#btnRecord').onclick = () => (canExportOffline() ? exportVideo() : startRecording());
+
+  // soundtrack file
+  $('#btnAudioPick').onclick = () => $('#audioFile').click();
+  $('#audioFile').onchange = async e => {
+    const f = e.target.files?.[0]; if (!f) return;
+    const ctx = ensureAudio(); if (!ctx) return toast('Web Audio is not available in this browser.', 'bad');
+    try {
+      audioBuffer = await ctx.decodeAudioData(await f.arrayBuffer());
+      audioFileName = f.name; soundKind = 'file'; previewFor = '';
+      updateAudioName(); renderSpotify();
+      toast('Soundtrack loaded — it plays with the preview and gets mixed into recordings.', 'good');
+      restart();
+    } catch (err) { toast('Could not decode that audio file.', 'bad'); }
+    e.target.value = '';
+  };
+  $('#btnAudioClear').onclick = () => { stopMusic(); audioBuffer = null; audioFileName = ''; soundKind = null; previewFor = ''; updateAudioName(); if (clock.source === 'audio') { const t = clock.time(); clock.source = 'wall'; clock.base = t; clock.startPerf = performance.now(); } renderSpotify(); };
+
+  // music source + free music
+  $$('#srcSeg button').forEach(b => b.onclick = () => {
+    S.musicSource = b.dataset.src; saveSettings(); renderSpotify();
+    const q = $('#spSearch').value; if (q.trim()) spSearch(q); else $('#spResults').innerHTML = '';
+    $('#spSearch').focus({ preventScroll: true });
+  });
+  $('#btnUsePreview').onclick = () => { if (S.track && !isSp(S.track)) { soundKind = null; loadPreview(S.track); } };
+  $('#btnLyrAuto').onclick = () => { if (S.lyricsCode) restoreMyCode(); autoTimeFromLyrics(false); };
+  $('#btnLyrType').onclick = () => typeLyrics(false);
+  $('#btnLyrRestore').onclick = restoreMyCode;
+  $('#lyrList').addEventListener('click', e => { const b = e.target.closest('.lrow'); if (b) onLyricClick(+b.dataset.i); });
+  $$('[data-pv]').forEach(b => b.onclick = () => { if (S.track) setPreviewStart((S.track.previewStart || 0) + +b.dataset.pv); });
+
+  // spotify
+  $('#btnSpConnect').onclick = spConnect;
+  $('#btnSpDisconnect').onclick = () => spDisconnect(false);
+  $('#btnCopyUri').onclick = async () => { try { await navigator.clipboard.writeText(spRedirectUri()); toast('Redirect URI copied.', 'good', 2000); } catch { toast('Copy failed — select the text manually.', 'warn'); } };
+  $('#spSearch').addEventListener('input', e => { clearTimeout(searchTimer); const q = e.target.value; searchTimer = setTimeout(() => spSearch(q), 350); });
+  $('#btnNowPlaying').onclick = spUseNowPlaying;
+  $('#btnFit').onclick = fitToSong;
+  $('#btnSpPlay').onclick = async () => { try { await spPlay(S.track.uri, 0); toast('Playing in Spotify.', 'good', 2000); } catch (e) { spFail(e); } };
+  $('#btnSyncPreview').onclick = () => spSync.startPreview();
+  $('#btnSpPause').onclick = async () => { spSync.stopPreview(false); try { await spApi('/me/player/pause', { method: 'PUT' }); } catch (e) { spFail(e); } updateTransport(); };
+  $('#btnTapStart').onclick = startTapping;
+  $('#btnTap').addEventListener('pointerdown', e => { e.preventDefault(); tapNext(); });   // pointerdown = lowest latency
+  $('#btnTapUndo').onclick = tapUndo;
+  $('#btnTapDone').onclick = () => finishTapping(true);
+  $('#btnTimingsClear').onclick = () => { if (!S.track) return; curTimings = null; lsSet(LS_TIMINGS + S.track.id, null); renderTimings(); restart(); toast('Line timings cleared for this track.'); };
+
+  // phones: enlarge / shrink the pinned monitor; keep the tab strip just under it
+  const mon = $('.monitor');
+  $('#btnBig').onclick = () => {
+    const big = mon.classList.toggle('big');
+    $('#btnBig').textContent = big ? 'Shrink' : 'Enlarge';
+    if (!big) window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const syncMonH = () => {
+    const pinned = getComputedStyle(mon).position === 'sticky' && window.innerWidth <= 820;
+    document.documentElement.style.setProperty('--monH', pinned ? `${mon.offsetHeight}px` : '0px');
+  };
+  new ResizeObserver(syncMonH).observe(mon);
+  window.addEventListener('resize', syncMonH);
+  syncMonH();
+
+  // phones: switching tabs from deep in a long panel jumps back to the panel's top
+  $$('.tabs-m .tab').forEach(b => b.addEventListener('click', () => {
+    const top = $('.controls').getBoundingClientRect().top + window.scrollY - 52 - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--monH')) || 0);
+    if (window.scrollY > top) window.scrollTo({ top, behavior: 'instant' });
+  }));
+
+  // timeline scrubbing
+  const tl = $('#timeline'); let scrub = false, wasPlaying = false;
+  const tAt = e => { const r = tl.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width, 0, 1) * totalDuration(); };
+  tl.addEventListener('pointerdown', e => { if (exp.active) return; scrub = true; wasPlaying = clock.running; tl.setPointerCapture(e.pointerId); seekTo(tAt(e), false); });
+  tl.addEventListener('pointermove', e => { if (scrub) seekTo(tAt(e), false); });
+  const scrubEnd = e => { if (!scrub) return; scrub = false; seekTo(tAt(e), wasPlaying); };
+  tl.addEventListener('pointerup', scrubEnd); tl.addEventListener('pointercancel', scrubEnd);
+
+  // keyboard shortcuts
+  window.addEventListener('keydown', e => {
+    const inField = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && document.activeElement.type !== 'checkbox' && document.activeElement.type !== 'range';
+    if (inField || e.metaKey || e.ctrlKey || e.altKey || exp.active) return;
+    if (e.code === 'Space') { e.preventDefault(); if (tap.active) tapNext(); else togglePause(); }
+    else if (e.key === 'r' || e.key === 'R') { ensureAudio(); spSync.stopPreview(true); restart(); }
+    else if (e.key === 'Backspace' && tap.active) { e.preventDefault(); tapUndo(); }
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); seekTo(clock.time() + (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 5 : 1)); }
+    else if (e.key === ',' || e.key === '.') { e.preventDefault(); seekTo(clock.time() + (e.key === '.' ? 1 : -1) / fpsOut(), false); }
+    else if (e.key === 'Home') { e.preventDefault(); seekTo(0); }
+  });
+}
+function togglePause() {
+  ensureAudio();
+  if (clock.running) {
+    clock.pause();
+    if (spSync.preview) spApi('/me/player/pause', { method: 'PUT' }).catch(spFail);
+  } else {
+    if (spSync.preview) {
+      const ms = clock.base * 1000;
+      spPlay(S.track.uri, Math.round(ms)).then(() => { spSync.reset(ms, true); clock.running = true; updateTransport(); }).catch(spFail);
+      return;
+    }
+    if (clock.base >= totalDuration()) { restart(); return; }
+    clock.start(clock.base, null);
+  }
+  updateTransport();
+}
+
+/* =========================================================================
+   15. BOOT — wait for JetBrains Mono, then start
+   ========================================================================= */
+async function boot() {
+  DOC = buildDoc(S.code);
+  buildSparkPalette();
+  applyResolution(liveScale());
+  applyLook();
+  wireUI();
+  let rsT = 0;
+  new ResizeObserver(() => { clearTimeout(rsT); rsT = setTimeout(() => { if (!exp.active && !rec.active) applyResolution(liveScale()); }, 120); }).observe($('#stage'));
+  if (S.track) {
+    if (S.lyricsCode && !String(S.code).split('\n')[0].includes(S.track.title)) retypeFor = S.track.id;
+    loadCardArt(S.track.art); loadTimings(); fetchLyrics(S.track);
+    if (!isSp(S.track)) loadPreview(S.track, true);
+  }
+  renderSpotify(); renderTimings();
+  await spHandleCallback();
+  if (spTok) spLoadProfile();
+  selectTab(S.tab || 'code');
+
+  const fam = '"JetBrains Mono"';
+  try {
+    await Promise.race([
+      Promise.all([`400 ${FONT}px ${fam}`, `500 ${FONT}px ${fam}`, `700 ${FONT}px ${fam}`, `italic 400 ${FONT}px ${fam}`].map(f => document.fonts.load(f))).then(() => document.fonts.ready),
+      new Promise(r => setTimeout(r, 8000)),
+    ]);
+  } catch { /* fall back to whatever font is available */ }
+  if (!document.fonts.check(`500 ${FONT}px ${fam}`)) toast('JetBrains Mono failed to load — using a fallback monospace font.', 'warn');
+  ec.font = F_MAIN; curFont = F_MAIN;
+  charW = ec.measureText('0123456789').width / 10; xCache.clear();
+  fontsReady = true;
+  $('#loading').classList.add('hide');
+  restart();
+  requestAnimationFrame(t => { lastNow = t; frame(t); });
+}
+boot();
+</script>
+</body>
+</html>
