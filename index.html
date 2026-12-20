@@ -669,7 +669,7 @@ input[type=range]::-moz-range-thumb{width:10px;height:20px;border-radius:1px;bor
             <div class="pvrow" id="pvRow" hidden>
               <div class="row" style="justify-content:space-between">
                 <span>Preview starts at <b class="mono" id="pvStart">not set</b> in the song</span>
-                <span class="row" style="gap:6px"><button class="btn sm nocase" data-pv="-250">−¼ s</button><button class="btn sm nocase" data-pv="250">+¼ s</button></span>
+                <span class="row" style="gap:6px"><button class="btn sm nocase" data-pv="100" title="Typing is late: move it 0.1 s earlier">◂ Type earlier</button><button class="btn sm nocase" data-pv="-100" title="Typing is early: move it 0.1 s later">Type later ▸</button></span>
               </div>
               <div class="synccall" id="syncCall" hidden><span>The typing follows a <b>guess</b>. Sync it once:</span><button class="btn primary sm" id="btnSyncListen">▶ Listen &amp; tap the line you hear</button></div>
               <p class="hint">An iTunes preview is a 30-second clip from somewhere in the song. Press <b>play</b>, then tap a lyric below <b>the moment you hear it start</b>. Glyphcut then knows where the clip sits in the song, and the typing follows the singing.</p>
@@ -763,7 +763,8 @@ input[type=range]::-moz-range-thumb{width:10px;height:20px;border-radius:1px;bor
               <div class="stack">
                 <div class="spec" id="resultSpec"></div>
                 <a class="btn primary" id="downloadLink" download="glyphcut.mp4">Download</a>
-                <p class="hint" id="saveHint" hidden>Opens the share sheet. On iPhone choose <b>Save Video</b> to put it in Photos.</p>
+                <button class="btn" id="btnShareVideo" hidden>Save to Photos / Share</button>
+                <p class="hint" id="saveHint" hidden>If Download does nothing on your phone, use <b>Save to Photos / Share</b> and pick <b>Save Video</b>.</p>
               </div>
             </div>
           </div>
@@ -1043,7 +1044,7 @@ let sched = { times: new Float64Array(0), end: 0, first: 0, introDur: 1.5, synce
 
 function buildSchedule() {
   const timings = activeTimings();
-  const sc = timings ? buildSyncSchedule(timings) : buildSpeedSchedule();
+  const sc = timings ? buildSyncSchedule(timings, activeWords()) : buildSpeedSchedule();
   joinClusters(sc.times, DOC.src);
   return sc;
 }
@@ -1078,8 +1079,9 @@ function buildSpeedSchedule() {
   return { times: T, end, first: N ? T[0] : S.startDelay, introDur: clamp(S.startDelay + 0.6, 1.0, 3.2), synced: false };
 }
 
-function buildSyncSchedule(ts) {
+function buildSyncSchedule(ts, W = null) {
   // ts[line] = seconds (song time) at which that line should start, or null.
+  // W[line] = [{ col, end, t }] — where each sung word sits in the line and when it is sung (lyrics mode).
   const src = DOC.src, N = src.length, T = new Float64Array(N), L = DOC.lines;
   const base = 1 / Math.max(0.25, S.speed), rnd = mulberry32(7);
   let last = 0;                                        // time of the last scheduled char
@@ -1090,6 +1092,25 @@ function buildSyncSchedule(ts) {
     t0 = Math.max(t0, last + 0.005);
     if (li > 0) T[start - 1] = t0;                     // the newline that moves the caret here
     for (let k = 0; k < line.indent && k < line.text.length; k++) T[start + k] = t0;
+    const ws = ts[li] != null && W?.[li]?.filter(w => w.t >= t0 - 0.5);
+    if (ws?.length) {
+      // word-synced line: the code around the lyric types in just before the first word, then each
+      // word is typed in a quick burst that starts as it is sung, with the space right after it.
+      const LEAD = 0.05, len = line.text.length;
+      const put = (a, b, tA, dt) => { for (let k = a; k < b && k < len; k++) T[start + k] = tA + (k - a) * dt; };
+      const w0 = Math.max(t0 + 0.02, ws[0].t - LEAD);
+      put(line.indent, ws[0].col, t0, Math.max(0, (w0 - t0) / Math.max(1, ws[0].col - line.indent)));
+      ws.forEach((w, k) => {
+        const next = ws[k + 1], wl = Math.max(1, w.end - w.col);
+        const room = (next ? next.t : w.t + 0.7) - w.t;
+        const dt = clamp(room * 0.75 / (wl + 1), 0.012, 0.055);
+        const tw = Math.max(w.t - LEAD, k ? T[start + ws[k - 1].end - 1] + 0.005 : w0);
+        put(w.col, w.end, tw, dt);
+        put(w.end, next ? next.col : len, tw + wl * dt, next ? 0.002 : 0.035);   // space (or the closing code) right after
+      });
+      last = T[start + len - 1];
+      continue;
+    }
     const count = line.text.length - line.indent;
     if (count > 0) {
       const nt = nextTimed(li);
@@ -1104,6 +1125,7 @@ function buildSyncSchedule(ts) {
     } else last = t0;
   }
   const first = N ? T[0] : 0;
+  for (let i = 1; i < N; i++) if (T[i] < T[i - 1]) T[i] = T[i - 1];   // never type backwards
   return { times: T, end: N ? T[N - 1] : 0, first, introDur: clamp(first, 0.8, 3.2), synced: true };
 }
 
@@ -1921,6 +1943,8 @@ function stopMusic() { if (musicSrc) { try { musicSrc.stop(); } catch { } musicS
        A/V sync when a soundtrack is loaded) or 'spotify' (interpolated
        progress_ms from the Web API).
    ========================================================================= */
+// how long sound takes to reach your ears after the audio clock plays it (larger on phones and Bluetooth)
+const outLatency = () => actx ? Math.min(0.5, (actx.outputLatency || 0) + (actx.baseLatency || 0)) : 0;
 const clock = {
   source: 'wall', running: false, base: 0, startPerf: 0, startAudio: 0,
   virtual: null,                 // set by the offline exporter: exact frame time
@@ -1928,7 +1952,7 @@ const clock = {
     if (this.virtual != null) return this.virtual;
     if (this.source === 'spotify') return this.running ? spSync.songMs() / 1000 : this.base;
     if (!this.running) return this.base;
-    if (this.source === 'audio' && actx) return this.base + (actx.currentTime - this.startAudio);
+    if (this.source === 'audio' && actx) return Math.max(this.base, this.base + (actx.currentTime - this.startAudio) - outLatency());
     return this.base + (performance.now() - this.startPerf) / 1000;
   },
   start(from = 0, source = null) {
@@ -2279,8 +2303,8 @@ function showResult(blob, type, info) {
   const name = `${baseName()}.${ext}`, mb = (blob.size / 1048576).toFixed(1);
   rec.blob = blob; rec.name = name; rec.plainDl = false;
   const canShare = TOUCH && !!navigator.canShare && (() => { try { return navigator.canShare({ files: [new File([blob], name, { type: blob.type })] }); } catch { return false; } })();
-  const dl = $('#downloadLink'); dl.href = rec.url; dl.download = name; dl.textContent = `${canShare ? 'Save video' : 'Download'} · ${mb} MB`;
-  $('#saveHint').hidden = !canShare;
+  const dl = $('#downloadLink'); dl.href = rec.url; dl.download = name; dl.textContent = `Download · ${mb} MB`;
+  $('#btnShareVideo').hidden = $('#saveHint').hidden = !canShare;
   const [w, h] = outSize();
   $('#resultSpec').innerHTML = `<span>file</span><b>${esc(name)}</b><span>video</span><b>${ext === 'mp4' ? 'H.264' : 'WebM'} · ${w}×${h}${info.includes('fps') ? ' · ' + fpsOut() + ' fps' : ''}</b><span>audio</span><b>${/AAC|Opus/.test(info) ? info.match(/AAC|Opus/)[0] : (info.includes('audio') ? 'yes' : 'none')}</b><span>length</span><b>${totalDuration().toFixed(1)} s</b><span>size</span><b>${mb} MB</b>`;
   $('#result').hidden = false;
@@ -2300,7 +2324,7 @@ const loadMuxer = () => (muxerLib ||= import('https://cdn.jsdelivr.net/npm/mp4-m
 const yieldNow = () => new Promise(r => { const ch = new MessageChannel(); ch.port1.onmessage = () => r(); ch.port2.postMessage(0); });   // not throttled in background tabs
 
 async function pickVideoConfig(w, h, fps) {
-  const bitrate = Math.round((w >= 1080 ? 26e6 : 14e6) * (fps >= 50 ? 1 : 0.65));
+  const bitrate = Math.round((w >= 1080 ? 26e6 : 14e6) * (fps >= 50 ? 1 : 0.65) * (TOUCH ? 0.6 : 1));
   for (const codec of ['avc1.640033', 'avc1.64002a', 'avc1.4d0033', 'avc1.42e033']) {
     for (const hardwareAcceleration of ['prefer-hardware', 'no-preference']) {
       const cfg = { codec, width: w, height: h, bitrate, framerate: fps, bitrateMode: 'variable', latencyMode: 'quality', hardwareAcceleration, avc: { format: 'avc' } };
@@ -2743,6 +2767,12 @@ function activeTimings() {
   const ts = DOC.lines.map((_, i) => { const v = curTimings.stamps[i]; if (v == null) return null; const sec = (v + S.syncOffset - base) / 1000; return sec >= 0 ? sec : null; });
   return ts.some(v => v != null) ? ts : null;
 }
+function activeWords() {
+  const W = curTimings?.from === 'lyrics' && curTimings.words?.length === DOC.lines.length ? curTimings.words : null;
+  if (!W || !S.useTimings) return null;
+  const base = songBaseMs();
+  return W.map(ws => ws && ws.map(w => ({ col: w.col, end: w.end, t: (w.ms + S.syncOffset - base) / 1000 })));
+}
 async function startTapping() {
   if (!S.track) return toast('Pick a track first.', 'warn');
   const mode = isSp(S.track) && spTok ? 'spotify' : audioBuffer ? 'audio' : null;
@@ -2978,11 +3008,52 @@ function parseLrc(text) {
   for (const raw of String(text || '').split('\n')) {
     const tags = [...raw.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)];
     if (!tags.length) continue;
-    const line = raw.replace(/\[[^\]]*\]/g, '').trim();
+    const body = raw.replace(/\[[^\]]*\]/g, '');
+    const line = body.replace(/<\d+:\d+(?:\.\d+)?>/g, '').replace(/\s+/g, ' ').trim();
     if (!line) continue;                                   // instrumental gaps
-    for (const m of tags) out.push({ ms: Math.round((+m[1] * 60 + +m[2]) * 1000), text: line });
+    // enhanced LRC: <mm:ss.xx> before each word gives exact word times
+    const w = [...body.matchAll(/<(\d+):(\d+(?:\.\d+)?)>([^<]*)/g)].map(m => ({ ms: Math.round((+m[1] * 60 + +m[2]) * 1000), text: m[3].trim() })).filter(x => x.text);
+    for (const m of tags) out.push({ ms: Math.round((+m[1] * 60 + +m[2]) * 1000), text: line, ...(w.length && tags.length === 1 ? { w } : {}) });
   }
   return out.sort((a, b) => a.ms - b.ms);
+}
+// rough syllable count, used to place words inside a line when only line times are known
+function syllables(word) {
+  if (/[\u0900-\u097F]/.test(word)) {                   // Devanagari: consonants / vowels not silenced by a virama
+    let n = 0;
+    for (const ch of word) { const c = ch.codePointAt(0); if ((c >= 0x904 && c <= 0x939) || (c >= 0x958 && c <= 0x961)) n++; else if (c === 0x94D) n--; }
+    return Math.max(1, n);
+  }
+  const lat = word.toLowerCase().replace(/[^a-z]/g, '');
+  if (!lat) return Math.max(1, Math.round([...word].length / 2));
+  const v = lat.replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, '').match(/[aeiouy]{1,2}/g);
+  return Math.max(1, v ? v.length : 1);
+}
+// when is each word of a lyric line sung? exact for enhanced LRC, otherwise spread by syllables over
+// the time the line is likely sung (fast lines fill their gap, slow ones stop before an instrumental)
+// this song's singing pace (seconds per syllable), learned from how long its lines run
+function syllablePace(lines) {
+  const r = [];
+  for (let i = 0; i + 1 < lines.length; i++) {
+    const gap = lines[i + 1].ms - lines[i].ms;
+    if (gap > 600 && gap < 8000) r.push(gap / lines[i].text.split(/\s+/).filter(Boolean).reduce((a, w) => a + syllables(w), 0));
+  }
+  if (!r.length) return 0.3;
+  r.sort((a, b) => a - b);
+  return clamp(r[r.length >> 1] * 0.0008, 0.16, 0.7);     // ms → s, × 0.8: a line is sung a little shorter than its gap
+}
+function wordOnsets(l, nextMs, pace = 0.3) {
+  const words = l.text.split(/\s+/).filter(Boolean);
+  if (l.w?.length) {
+    const out = [];
+    for (const seg of l.w) seg.text.split(/\s+/).filter(Boolean).forEach((x, i) => out.push({ text: x, ms: seg.ms + i * 120 }));
+    if (out.length === words.length) return out;
+  }
+  const syl = words.map(syllables), total = syl.reduce((a, b) => a + b, 0) || 1;
+  const gap = Math.max(400, (nextMs ?? l.ms + 5000) - l.ms);
+  const sung = clamp(total * pace * 1000, Math.min(600, gap * 0.85), gap * 0.88);
+  let acc = 0;
+  return words.map((x, k) => { const ms = l.ms + sung * acc / total; acc += syl[k]; return { text: x, ms: Math.round(ms) }; });
 }
 const firstArtist = a => String(a || '').split(/\s*(?:,|&|\bfeat\.?|\bft\.?|\bx\b)\s*/i)[0].trim();
 async function fetchLyrics(t) {
@@ -3059,7 +3130,11 @@ function maybeRetype() {
 
 function typeLyrics(quiet = false) {
   const t = S.track; if (!t || !lyr.lines.length) return;
-  if (!lyricsAligned()) return toast('First show Glyphcut where the preview starts: press play, then tap the lyric the moment you hear it.', 'warn', 8000);
+  if (!lyricsAligned()) {                      // clip position unknown: same provisional guess as picking a song
+    t.previewStart = Math.max(0, lyr.lines[0].ms - 1500); t.pvGuess = true; saveSettings();
+    if (!quiet) toast('Typing on a guessed timing. Tap “▶ Listen & tap the line you hear” to sync it to the singing.', 'warn', 7000);
+    quiet = true;
+  }
   let avail = lyricsInWindow();
   if (!avail.length) return toast('No lyric lines fall inside this audio.', 'warn');
   // the two header lines need ~2.4s; if the first lyric comes sooner, start on the next one so nothing rushes
@@ -3076,8 +3151,22 @@ function typeLyrics(quiet = false) {
   const stamps = new Array(DOC.lines.length).fill(null), first = avail[0].ms, floor = songBaseMs() + 200;
   const h = code.head.length;
   for (let k = 0; k < h; k++) stamps[k] = Math.max(floor + k * 250, first - (h - k) * 1300);
-  avail.forEach((l, k) => { stamps[h + k] = l.ms; });
-  curTimings = { stamps, lines: DOC.lines.length, from: 'lyrics', mode: 'type' }; saveTimings();
+  const words = new Array(DOC.lines.length).fill(null), pace = syllablePace(lyr.lines);
+  avail.forEach((l, k) => {
+    const li = h + k, text = DOC.lines[li].text, ons = wordOnsets(l, lyr.lines[lyr.lines.indexOf(l) + 1]?.ms, pace);
+    let from = text.indexOf('"') + 1;
+    const ws = [];
+    for (const o of ons) {
+      const needle = JSON.stringify(o.text).slice(1, -1), col = text.indexOf(needle, from);
+      if (col < 0) continue;
+      ws.push({ col, end: col + needle.length, ms: o.ms }); from = col + needle.length;
+    }
+    words[li] = ws.length ? ws : null;
+    // the code before the lyric (println!(" …) types in just ahead of the first sung word
+    const pre = ws.length ? ws[0].col - DOC.lines[li].indent : 0;
+    stamps[li] = Math.round((ws[0]?.ms ?? l.ms) - 60 - Math.min(450, pre * 30));
+  });
+  curTimings = { stamps, words, lines: DOC.lines.length, from: 'lyrics', mode: 'type' }; saveTimings();
   S.useTimings = true; setControl($('[data-key="useTimings"]'), true); saveSettings();
   spSync.stopPreview(false);
   renderTimings(); renderLyrics(); dirty = true; restart();
@@ -3143,7 +3232,7 @@ function onLyricClick(i) {
   if (previewActive()) {
     // clicked while the preview plays → that lyric started (now − reaction time) into the clip
     const playing = clock.running && clock.source === 'audio';
-    const at = playing ? Math.max(0, clock.time() * 1000 - 180) : 0;
+    const at = playing ? Math.max(0, clock.time() * 1000 - (TOUCH ? 240 : 180)) : 0;   // minus reaction time
     setPreviewStart(l.ms - at);
     toast(playing ? `Synced: the preview starts ${fmtClock(S.track.previewStart / 1000)} into the song.`
       : 'Set the preview to start on this lyric. For a precise sync, click while the preview is playing.', 'good', 4500);
@@ -3228,10 +3317,11 @@ function wireUI() {
   $('#btnSafe').onclick = () => $('#safe').classList.toggle('on');
   $('#btnShot').onclick = downloadCover;
   $('#btnRecord').onclick = () => (canExportOffline() ? exportVideo() : startRecording());
-  $('#downloadLink').addEventListener('click', e => {
-    if (!rec.blob || rec.plainDl) return;                  // desktop, or the share sheet failed once: normal download
-    if (shareFile(rec.blob, rec.name, () => { rec.plainDl = true; $('#downloadLink').textContent = 'Download file'; toast('The share sheet didn\'t open. Tap “Download file” to save it to Files instead.', 'warn', 7000); })) e.preventDefault();
-  });
+  $('#btnShareVideo').onclick = () => {
+    if (!rec.blob) return;
+    if (!shareFile(rec.blob, rec.name, err => toast('The share sheet didn\'t open (' + (err?.message || err) + '). Use Download instead.', 'warn', 7000)))
+      toast('Sharing files isn\'t supported in this browser. Use Download instead.', 'warn', 6000);
+  };
 
   // soundtrack file
   $('#btnAudioPick').onclick = () => $('#audioFile').click();
@@ -3352,8 +3442,10 @@ async function boot() {
   let rsT = 0;
   new ResizeObserver(() => { clearTimeout(rsT); rsT = setTimeout(() => { if (!exp.active && !rec.active) applyResolution(liveScale()); }, 120); }).observe($('#stage'));
   if (S.track) {
-    if (!S.ownCode && !(S.lyricsCode && String(S.code).split('\n')[0].includes(S.track.title))) retypeFor = S.track.id;
-    loadCardArt(S.track.art); loadTimings(); fetchLyrics(S.track);
+    loadTimings();
+    // retype when the song changed, or when the lyrics were typed before word timing existed
+    if (!S.ownCode && !(S.lyricsCode && String(S.code).split('\n')[0].includes(S.track.title) && curTimings?.words)) retypeFor = S.track.id;
+    loadCardArt(S.track.art); fetchLyrics(S.track);
     if (!isSp(S.track)) loadPreview(S.track, true);
   }
   renderSpotify(); renderTimings();
