@@ -2853,12 +2853,26 @@ function normItunes(r) {
     previewStart: lsGet(LS_PVSTART + id),
   };
 }
+// iPhones/iPads get a musics:// redirect from itunes.apple.com/search ("Load failed"), so when the
+// app is served from its own site it asks through the /api/search relay first, then falls back to Apple.
+const IS_LOCAL = !/^https?:$/.test(location.protocol) || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+async function itunesSearchJson(params) {
+  const qs = new URLSearchParams(params);
+  const urls = IS_LOCAL ? [`${ITUNES}?${qs}`] : [`/api/search?${qs}`, `${ITUNES}?${qs}`];
+  let err;
+  for (const u of urls) {
+    try {
+      const r = await fetch(u);
+      if (!r.ok) throw new Error(`iTunes search failed (${r.status}). Try again in a moment.`);
+      return await r.json();
+    } catch (e) { err = e; }
+  }
+  throw new Error(/load failed|failed to fetch|networkerror/i.test(err?.message || '') ? 'Could not reach iTunes search. Check your connection and try again.' : err?.message);
+}
 async function itSearch(q, seq) {
   const box = $('#spResults');
   try {
-    const r = await fetch(`${ITUNES}?${new URLSearchParams({ term: q, media: 'music', entity: 'song', limit: '10', country: itCountry() })}`);
-    if (!r.ok) throw new Error(`iTunes search failed (${r.status}). Try again in a moment.`);
-    const j = await r.json();
+    const j = await itunesSearchJson({ term: q, media: 'music', entity: 'song', limit: '10', country: itCountry() });
     if (seq !== searchSeq) return;
     renderResults((j.results || []).filter(x => x.previewUrl).map(normItunes));
   } catch (e) { if (seq === searchSeq) box.innerHTML = `<p class="hint">${esc(e.message || 'Search failed.')}</p>`; }

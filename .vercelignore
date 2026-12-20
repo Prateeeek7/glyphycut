@@ -1,3 +1,4 @@
-# Upload only the app. Everything else in this folder stays private.
+# Upload only the app and its search relay. Everything else in this folder stays private.
 /*
 !index.html
+!api
